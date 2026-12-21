@@ -1,29 +1,42 @@
-import 'reflect-metadata';
-import type { Request, Response } from 'express';
-import { AppDataSource } from './config/database.config';
-import app from './app';
+import express, { type Request, type Response, type NextFunction } from 'express';
+
+const vercelApp = express();
 
 let initPromise: Promise<void> | null = null;
+let cachedApp: any = null;
+let cachedDataSource: any = null;
 
-const ensureDatabaseReady = async () => {
-    if (AppDataSource.isInitialized) return;
-    if (!initPromise) {
-        initPromise = AppDataSource.initialize()
-            .then(() => undefined)
-            .catch((err) => {
-                initPromise = null;
-                throw err;
-            });
+const getAppAndDb = async () => {
+    if (!cachedApp || !cachedDataSource) {
+        await import('reflect-metadata');
+        const dbMod = await import('./config/database.config');
+        const appMod = await import('./app');
+        cachedDataSource = dbMod.AppDataSource;
+        cachedApp = appMod.default;
     }
-    await initPromise;
+
+    if (!cachedDataSource.isInitialized) {
+        if (!initPromise) {
+            initPromise = cachedDataSource
+                .initialize()
+                .then(() => undefined)
+                .catch((err: any) => {
+                    initPromise = null;
+                    throw err;
+                });
+        }
+        await initPromise;
+    }
+
+    return cachedApp;
 };
 
-export default async function handler(req: Request, res: Response) {
+vercelApp.use(async (req: Request, res: Response, next: NextFunction) => {
     try {
-        await ensureDatabaseReady();
-        return app(req, res);
+        const app = await getAppAndDb();
+        return app(req, res, next);
     } catch (error: any) {
-        console.error('Vercel handler fatal error:', error);
+        console.error('Vercel Express startup error:', error);
         return res.status(req.url?.startsWith('/api/health') ? 200 : 500).json({
             success: false,
             message: 'Backend initialization failed',
@@ -32,4 +45,6 @@ export default async function handler(req: Request, res: Response) {
             dbType: process.env.DB_TYPE || 'postgres',
         });
     }
-}
+});
+
+export default vercelApp;

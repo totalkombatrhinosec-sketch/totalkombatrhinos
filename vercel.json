@@ -4,7 +4,7 @@
     "backend": {
       "root": "backend",
       "framework": "express",
-      "entrypoint": "api/index.ts"
+      "entrypoint": "dist/vercel.js"
     },
     "frontend": {
       "root": "frontend",
@@ -23,6 +23,10 @@
       "destination": {
         "service": "backend"
       }
+    },
+    {
+      "source": "/((?!api/|uploads/|assets/|.*\\..*).*)",
+      "destination": "/index.html"
     },
     {
       "source": "/(.*)",

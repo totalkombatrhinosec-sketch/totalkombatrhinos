@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import { AppDataSource } from './config/database.config';
-import app from './app';
+import app from './expressApp';
 
 const vercelApp = express();
 

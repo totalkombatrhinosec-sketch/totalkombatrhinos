@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { AppDataSource } from './config/database.config';
 import { envConfig } from './config/env.config';
-import app from './app';
+import app from './expressApp';
 
 async function bootstrap(): Promise<void> {
     try {

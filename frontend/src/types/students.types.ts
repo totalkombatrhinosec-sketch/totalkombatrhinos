@@ -37,6 +37,17 @@ export interface Student {
     createdAt?: string;
 }
 
+export interface StudentDocument {
+    id: string;
+    studentId?: string;
+    name: string;
+    type?: string;
+    fileName?: string;
+    fileUrl?: string;
+    url?: string;
+    createdAt?: string;
+}
+
 export interface StudentFilters {
     search?: string;
     beltLevel?: string;

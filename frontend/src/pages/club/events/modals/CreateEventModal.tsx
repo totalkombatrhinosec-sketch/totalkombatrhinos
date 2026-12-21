@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { FiX, FiInfo, FiCalendar, FiMapPin, FiUsers, FiDollarSign, FiTag, FiMap } from 'react-icons/fi';
 import { format } from 'date-fns';
-import { Event } from '../../../../../services/events.service';
+import { Event } from '../../../../services/events.service';
 import { MapPicker } from '../components/MapPicker';
 import { PremiumSelect } from '../../../../components/ui/PremiumSelect';
 

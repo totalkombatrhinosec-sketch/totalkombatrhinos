@@ -159,7 +159,9 @@ const StudentAttendance: React.FC = () => {
                     ) : (
                         <div className="divide-y divide-gray-100">
                             {paginated.map((record) => {
-                                const dateObj = typeof record.date === 'string' ? parseISO(record.date) : new Date(record.date);
+                                const rawDate = record.date || record.createdAt || new Date().toISOString();
+                                const dateObj = typeof rawDate === 'string' ? parseISO(rawDate) : new Date(rawDate);
+                                const pointsEarned = record.pointsEarned ?? 0;
                                 const cfg = STATUS_CONFIG[record.status] || STATUS_CONFIG[AttendanceStatus.ABSENT];
                                 const Icon = cfg.icon;
                                 return (
@@ -181,7 +183,7 @@ const StudentAttendance: React.FC = () => {
                                                     {format(dateObj, 'EEEE, d MMMM yyyy', { locale: es })}
                                                 </p>
                                                 <p className="text-xs text-gray-500">
-                                                    {record.pointsEarned > 0 ? `+${record.pointsEarned} puntos obtenidos` : 'Sin puntos'}
+                                                    {pointsEarned > 0 ? `+${pointsEarned} puntos obtenidos` : 'Sin puntos'}
                                                 </p>
                                             </div>
                                         </div>

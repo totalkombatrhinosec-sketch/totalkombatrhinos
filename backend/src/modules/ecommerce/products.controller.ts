@@ -27,7 +27,7 @@ export class ProductsController {
 
     update = async (req: Request, res: Response) => {
         try {
-            const { id } = req.params;
+            const id = String(req.params.id);
             const data: UpdateProductDto = req.body;
             const clubId = (req as any).user.clubId;
             const product = await this.service.update(id, data, clubId);
@@ -43,7 +43,7 @@ export class ProductsController {
 
     delete = async (req: Request, res: Response) => {
         try {
-            const { id } = req.params;
+            const id = String(req.params.id);
             const clubId = (req as any).user.clubId;
             await this.service.delete(id, clubId);
             res.status(200).json({ success: true, message: 'Product deleted' });
@@ -78,7 +78,7 @@ export class ProductsController {
 
     getById = async (req: Request, res: Response) => {
         try {
-            const { id } = req.params;
+            const id = String(req.params.id);
             const clubId = (req as any).user.clubId;
             const product = await this.service.findById(id, clubId);
             res.status(200).json({ success: true, data: product });

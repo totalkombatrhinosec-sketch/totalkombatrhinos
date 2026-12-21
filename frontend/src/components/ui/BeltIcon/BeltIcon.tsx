@@ -4,7 +4,9 @@ import { beltsService, Belt } from '../../../services/belts.service';
 export type BeltColor = 'blanco' | 'amarillo' | 'naranja' | 'verde' | 'azul' | 'rojo' | 'negro';
 
 interface BeltIconProps {
-    color: string;
+    color?: string;
+    name?: string;
+    size?: string;
     className?: string; // Allows overriding size and rotation (e.g., w-8 h-2.5 -rotate-12)
 }
 
@@ -49,7 +51,7 @@ const BELT_STYLES: Record<string, { bg: string, stitch: string, border: string }
 // Simple cache to prevent N+1 queries when rendering multiple icons
 let cachedBeltsPromise: Promise<Belt[]> | null = null;
 
-export const BeltIcon: React.FC<BeltIconProps> = ({ color, className = 'w-8 h-2.5 transform -rotate-12' }) => {
+export const BeltIcon: React.FC<BeltIconProps> = ({ color, name, className = 'w-8 h-2.5 transform -rotate-12' }) => {
     const [belts, setBelts] = useState<Belt[]>([]);
 
     useEffect(() => {
@@ -66,7 +68,7 @@ export const BeltIcon: React.FC<BeltIconProps> = ({ color, className = 'w-8 h-2.
         return () => { isMounted = false; };
     }, []);
 
-    const safeColorName = (color || 'blanco').toLowerCase();
+    const safeColorName = (color || name || 'blanco').toLowerCase();
     
     // Find matching belt from database
     const dynamicBelt = belts?.find(b => b.name.toLowerCase() === safeColorName);

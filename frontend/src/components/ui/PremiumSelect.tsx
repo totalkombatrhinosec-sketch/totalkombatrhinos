@@ -21,6 +21,7 @@ export interface PremiumSelectProps {
     title?: string;
     'aria-label'?: string;
     placeholder?: string;
+    style?: React.CSSProperties;
 }
 
 const extractText = (node: React.ReactNode): string => {
@@ -70,6 +71,7 @@ export const PremiumSelect: React.FC<PremiumSelectProps> = ({
     title,
     'aria-label': ariaLabel,
     placeholder = 'Seleccionar...',
+    style,
 }) => {
     const options = useMemo(() => parseOptions(children), [children]);
     const isControlled = value !== undefined;
@@ -173,6 +175,7 @@ export const PremiumSelect: React.FC<PremiumSelectProps> = ({
                 type="button"
                 id={id}
                 title={title}
+                style={style}
                 disabled={disabled}
                 aria-label={ariaLabel}
                 aria-haspopup="listbox"

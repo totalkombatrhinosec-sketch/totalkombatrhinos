@@ -42,7 +42,7 @@ export class OrdersController {
 
     confirmPayment = async (req: Request, res: Response) => {
         try {
-            const { id } = req.params;
+            const id = String(req.params.id);
             const clubId = (req as any).user.clubId;
             const order = await this.service.confirmPayment(id, clubId);
             res.status(200).json({ success: true, data: order });
@@ -57,7 +57,7 @@ export class OrdersController {
 
     deliverOrder = async (req: Request, res: Response) => {
         try {
-            const { id } = req.params;
+            const id = String(req.params.id);
             const clubId = (req as any).user.clubId;
             const order = await this.service.deliverOrder(id, clubId);
             res.status(200).json({ success: true, data: order });

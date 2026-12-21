@@ -46,7 +46,7 @@ export class EnrollmentsController {
 
     complete = async (req: Request, res: Response) => {
         try {
-            const { id } = req.params; // enrollmentId
+            const id = String(req.params.id); // enrollmentId
             const clubId = (req as any).user.clubId;
             const result = await this.service.complete(id, clubId);
             res.status(200).json({ success: true, data: result });

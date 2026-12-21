@@ -27,7 +27,7 @@ export class ClubsController {
 
     update = async (req: Request, res: Response) => {
         try {
-            const { id } = req.params;
+            const id = String(req.params.id);
             const data: UpdateClubDto = req.body;
 
             // Security check: Only the Club Owner can update

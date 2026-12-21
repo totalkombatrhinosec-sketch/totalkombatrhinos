@@ -3,8 +3,7 @@ import { DocsMetricsRow } from './DocsMetricsRow';
 import { DocumentsGrid } from './DocumentsGrid';
 import type { DocumentInfo } from './DocumentCard';
 import { FiUploadCloud, FiX } from 'react-icons/fi';
-import { studentsService } from '../../../../services/students.service';
-import type { StudentDocument } from '../../../../types/students.types';
+import { studentsService, type StudentDocument } from '../../../../services/students.service';
 import { format } from 'date-fns';
 import Swal from 'sweetalert2';
 

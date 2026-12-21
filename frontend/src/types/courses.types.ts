@@ -8,5 +8,7 @@ export interface Course {
     isFree: boolean;
     isActive: boolean;
     imageUrl?: string; // Optional if we add images later
+    thumbnailUrl?: string;
+    videoUrl?: string;
     createdAt: string;
 }

@@ -200,7 +200,7 @@ const StudentPayments: React.FC = () => {
                                     <span className="text-lg font-extrabold text-gray-900">
                                         ${Number(payment.amount).toFixed(2)}
                                     </span>
-                                    {getStatusBadge(payment.status)}
+                                    {getStatusBadge(payment.status as any)}
                                 </div>
                             </div>
                         ))

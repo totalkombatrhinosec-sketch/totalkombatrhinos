@@ -39,7 +39,7 @@ export class CertificatesController {
 
     verify = async (req: Request, res: Response) => {
         try {
-            const { code } = req.params;
+            const code = String(req.params.code);
             const result = await this.service.verify(code);
             res.status(200).json({ success: true, data: result });
         } catch (error) {

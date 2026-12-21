@@ -50,7 +50,7 @@ const ClassesDashboard: React.FC = () => {
         if (filters.instructor !== 'Todos' && c.instructorName !== filters.instructor) return false;
         if (filters.day !== 'Todos') {
             const days = c.scheduleTemplate?.daysOfWeek || c.scheduleTemplate?.days || [];
-            if (!days.some(d => d.toLowerCase().includes(filters.day.toLowerCase()))) return false;
+            if (!days.some((d: string) => d.toLowerCase().includes(filters.day.toLowerCase()))) return false;
         }
         return true;
     });

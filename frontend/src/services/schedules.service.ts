@@ -5,6 +5,7 @@ export interface ScheduleTemplate {
     clubId: string;
     name: string;
     daysOfWeek: string[];
+    days?: string[];
     startTime: string;
     endTime: string;
 }

@@ -19,7 +19,7 @@ export class ClassesController {
     getById = async (req: Request, res: Response) => {
         try {
             const clubId = (req as any).user.clubId;
-            const id = req.params.id as string;
+            const id = String(req.params.id) as string;
             const classGroup = await this.service.getById(clubId, id);
             if (!classGroup) {
                 return res.status(404).json({ success: false, message: 'Class not found' });
@@ -34,7 +34,7 @@ export class ClassesController {
     update = async (req: Request, res: Response) => {
         try {
             const clubId = (req as any).user.clubId;
-            const id = req.params.id as string;
+            const id = String(req.params.id) as string;
             const updated = await this.service.update(clubId, id, req.body);
             if (!updated) {
                 return res.status(404).json({ success: false, message: 'Class not found' });
@@ -66,7 +66,7 @@ export class ClassesController {
     delete = async (req: Request, res: Response) => {
         try {
             const clubId = (req as any).user.clubId;
-            const { id } = req.params;
+            const id = String(req.params.id);
             await this.service.delete(clubId, id);
             res.json({ success: true, message: 'Class deleted successfully' });
         } catch (error) {

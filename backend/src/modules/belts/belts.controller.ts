@@ -27,7 +27,7 @@ export class BeltsController {
 
     update = async (req: Request, res: Response) => {
         try {
-            const { id } = req.params;
+            const id = String(req.params.id);
             const data: UpdateBeltDto = req.body;
             const clubId = (req as any).user.clubId;
             const belt = await this.service.update(id, data, clubId);
@@ -43,7 +43,7 @@ export class BeltsController {
 
     delete = async (req: Request, res: Response) => {
         try {
-            const { id } = req.params;
+            const id = String(req.params.id);
             const clubId = (req as any).user.clubId;
             await this.service.delete(id, clubId);
             res.status(200).json({ success: true, message: 'Belt deleted successfully' });

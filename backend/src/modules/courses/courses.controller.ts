@@ -27,7 +27,7 @@ export class CoursesController {
 
     update = async (req: Request, res: Response) => {
         try {
-            const { id } = req.params;
+            const id = String(req.params.id);
             const data: UpdateCourseDto = req.body;
             const clubId = (req as any).user.clubId;
             const course = await this.service.update(id, data, clubId);
@@ -43,7 +43,7 @@ export class CoursesController {
 
     delete = async (req: Request, res: Response) => {
         try {
-            const { id } = req.params;
+            const id = String(req.params.id);
             const clubId = (req as any).user.clubId;
             await this.service.delete(id, clubId);
             res.status(200).json({ success: true, message: 'Course deleted' });
@@ -116,7 +116,7 @@ export class CoursesController {
 
     getById = async (req: Request, res: Response) => {
         try {
-            const { id } = req.params;
+            const id = String(req.params.id);
             const clubId = (req as any).user.clubId;
             const course = await this.service.findById(id, clubId);
             res.status(200).json({ success: true, data: course });

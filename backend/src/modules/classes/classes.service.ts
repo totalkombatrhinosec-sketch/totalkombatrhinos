@@ -65,11 +65,11 @@ export class ClassesService {
             const group = new ClassGroup();
             group.clubId = clubId;
             group.name = payload.name;
-            group.subtitle = payload.subtitle;
-            group.level = payload.level;
-            group.beltColor = payload.beltColor;
-            group.instructorName = payload.instructorName;
-            group.instructorDegree = payload.instructorDegree;
+            group.subtitle = payload.subtitle || '';
+            group.level = payload.level || '';
+            group.beltColor = payload.beltColor || '';
+            group.instructorName = payload.instructorName || '';
+            group.instructorDegree = payload.instructorDegree || '';
             group.capacity = payload.capacity;
             group.location = payload.location || 'Dojo Central';
             group.status = 'Activa';

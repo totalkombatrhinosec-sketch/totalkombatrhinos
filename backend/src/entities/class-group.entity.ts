@@ -55,6 +55,9 @@ export class ClassGroup {
     @OneToMany(() => StudentClassGroup, studentClass => studentClass.classGroup)
     students: StudentClassGroup[];
 
+    @OneToMany(() => ClassSchedule, schedule => schedule.classGroup)
+    schedules: ClassSchedule[];
+
     @CreateDateColumn()
     createdAt: Date;
 

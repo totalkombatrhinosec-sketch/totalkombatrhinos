@@ -10,7 +10,7 @@ export const ClassesMetricsRow: React.FC<Props> = ({ classes = [] }) => {
     // Frecuencia Semanal
     const allDays = new Set<string>();
     classes.forEach(c => {
-        c.classGroup?.scheduleTemplate?.daysOfWeek?.forEach(d => allDays.add(d));
+        c.classGroup?.scheduleTemplate?.daysOfWeek?.forEach((d: string) => allDays.add(d));
     });
     const daysArray = Array.from(allDays);
     const classesCount = classes.length > 0 ? daysArray.length : 0;

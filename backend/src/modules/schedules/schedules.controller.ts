@@ -27,7 +27,7 @@ export class SchedulesController {
     static async update(req: Request, res: Response, next: NextFunction) {
         try {
             const clubId = req.user?.clubId;
-            const { id } = req.params;
+            const id = String(req.params.id);
             const schedule = await schedulesService.update(clubId!, id, req.body);
             res.json({ success: true, data: schedule, message: 'Horario actualizado exitosamente' });
         } catch (error) {
@@ -38,7 +38,7 @@ export class SchedulesController {
     static async delete(req: Request, res: Response, next: NextFunction) {
         try {
             const clubId = req.user?.clubId;
-            const { id } = req.params;
+            const id = String(req.params.id);
             await schedulesService.delete(clubId!, id);
             res.json({ success: true, message: 'Horario eliminado exitosamente' });
         } catch (error) {

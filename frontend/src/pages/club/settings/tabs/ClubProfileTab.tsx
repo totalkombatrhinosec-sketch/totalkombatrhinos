@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { FiCamera, FiSave, FiMapPin, FiMail, FiPhone, FiUpload } from 'react-icons/fi';
 import { settingsService } from '../../../../services/settings.service';
 import { useClubStore } from '../../../../store/club.store';
+import { useAuthStore } from '../../../../store/auth.store';
 import Swal from 'sweetalert2';
 
 export const ClubProfileTab: React.FC = () => {
@@ -77,7 +78,7 @@ export const ClubProfileTab: React.FC = () => {
             const uploadedUrl = await settingsService.uploadFile(optimizedFile);
             await settingsService.updateClub(clubId, { logoUrl: uploadedUrl });
             setLogoUrl(uploadedUrl);
-            await useClubStore.getState().fetchClubDetails();
+            await useClubStore.getState().fetchClubDetails(true);
             Swal.fire({ icon: 'success', title: 'Logo actualizado y optimizado', timer: 1300, showConfirmButton: false });
         } catch (err: any) {
             Swal.fire('Error', err?.response?.data?.message || 'No se pudo subir el logo del club', 'error');
@@ -103,7 +104,11 @@ export const ClubProfileTab: React.FC = () => {
                 phone: phone.trim(),
                 address: address.trim(),
             });
-            await useClubStore.getState().fetchClubDetails();
+            await useClubStore.getState().fetchClubDetails(true);
+            const currentUser = useAuthStore.getState().user;
+            if (currentUser) {
+                useAuthStore.getState().setUser({ ...currentUser, clubName: name.trim() });
+            }
             Swal.fire({ icon: 'success', title: 'Perfil del club actualizado', timer: 1400, showConfirmButton: false });
         } catch {
             Swal.fire('Error', 'No se pudo actualizar el perfil del club', 'error');

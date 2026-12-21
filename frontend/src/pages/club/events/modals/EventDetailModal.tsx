@@ -270,7 +270,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                     <div className="absolute bottom-4 left-6 right-6 text-white flex items-end justify-between gap-4">
                         <div>
                             <p className="text-xs font-bold tracking-widest uppercase text-purple-300 mb-0.5">
-                                {currentView === 'inscriptions' ? 'Listado de Participantes' : 'Evento Koryo'}
+                                {currentView === 'inscriptions' ? 'Listado de Participantes' : 'Evento del Club'}
                             </p>
                             <h2 className="text-2xl md:text-3xl font-extrabold capitalize drop-shadow-md leading-tight">
                                 {event.name}
@@ -329,7 +329,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                                 {/* Points Reward */}
                                 <div className="col-span-2 md:col-span-1 bg-amber-50/70 border border-amber-100 rounded-2xl p-4 flex flex-col justify-between">
                                     <p className="text-[11px] font-bold text-amber-700 uppercase tracking-wider flex items-center gap-1">
-                                        <FiAward /> Puntos Koryo
+                                        <FiAward /> Puntos del Evento
                                     </p>
                                     <p className="text-2xl font-black text-amber-600 mt-1">
                                         +{event.pointsReward || 50} pts

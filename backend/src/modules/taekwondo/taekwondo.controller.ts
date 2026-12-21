@@ -174,7 +174,7 @@ export class TaekwondoController {
                     toBeltSecondaryColor,
                     date: promoDate,
                     notes,
-                    clubName: club?.name || 'KORYO TAEKWONDO CLUB',
+                    clubName: club?.name || 'TAEKWONDO CLUB',
                     clubLogo: club?.logoUrl || null,
                     clubAddress: club?.address || null,
                     clubPhone: club?.phone || null,

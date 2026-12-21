@@ -68,7 +68,7 @@ export const Loader: React.FC<LoaderProps> = ({
     text,
 }) => {
     const clubDetails = useClubStore((s) => s.clubDetails);
-    const clubName = (clubDetails?.name || 'KORYO').trim();
+    const clubName = (clubDetails?.name || 'TAEKWONDO').trim();
     const logoUrl = clubDetails?.logoUrl;
     const isHero = fullScreen || size === 'lg';
 

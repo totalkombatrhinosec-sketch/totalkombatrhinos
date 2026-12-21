@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { useUiStore } from '../../store/ui.store';
 import { useAuthStore } from '../../store/auth.store';
+import { useClubStore } from '../../store/club.store';
 import { notificationsService, type NotificationItem } from '../../services/notifications.service';
 import api from '../../services/api';
 import { Loader } from '../ui/Loader/Loader';
@@ -394,6 +395,7 @@ export const TopNavLayout: React.FC<TopNavLayoutProps> = ({ children }) => {
 const TopNavShell: React.FC<TopNavLayoutProps> = ({ children }) => {
     const { isGlobalLoading } = useUiStore();
     const { user, logout } = useAuthStore();
+    const { clubDetails, fetchClubDetails } = useClubStore();
     const location = useLocation();
     const navigate = useNavigate();
 
@@ -459,6 +461,7 @@ const TopNavShell: React.FC<TopNavLayoutProps> = ({ children }) => {
 
     useEffect(() => {
         fetchNotifications();
+        fetchClubDetails();
     }, []);
 
     useEffect(() => {
@@ -558,10 +561,25 @@ const TopNavShell: React.FC<TopNavLayoutProps> = ({ children }) => {
 
                     {/* Left Brand Crest & Typography */}
                     <Link to="/club/dashboard" className="relative z-10 flex items-center gap-2.5 pr-2 shrink-0 group">
-                        <KoryoCrestLogo />
-                        <div className="flex flex-col">
-                            <h1 className="text-[19px] xl:text-[20px] font-black italic tracking-[0.07em] leading-none bg-gradient-to-b from-white via-gray-100 to-gray-300 bg-clip-text text-transparent drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
-                                KORYO
+                        {clubDetails?.logoUrl ? (
+                            <img
+                                src={
+                                    clubDetails.logoUrl.startsWith('http') || clubDetails.logoUrl.startsWith('data:')
+                                        ? clubDetails.logoUrl
+                                        : `${apiBase}${clubDetails.logoUrl.startsWith('/') ? '' : '/'}${clubDetails.logoUrl}`
+                                }
+                                alt={clubDetails?.name || user?.clubName || 'Logo del Club'}
+                                className="w-11 h-11 rounded-xl object-cover shrink-0 border border-[#fbd36a]/50 bg-black/40 shadow-[0_0_12px_rgba(245,196,81,0.35)]"
+                            />
+                        ) : (
+                            <KoryoCrestLogo />
+                        )}
+                        <div className="flex flex-col min-w-0">
+                            <h1
+                                title={clubDetails?.name || user?.clubName || 'Taekwondo Club'}
+                                className="text-[16px] xl:text-[18px] font-black italic tracking-[0.05em] leading-none bg-gradient-to-b from-white via-gray-100 to-gray-300 bg-clip-text text-transparent drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] max-w-[165px] xl:max-w-[210px] truncate"
+                            >
+                                {(clubDetails?.name || user?.clubName || 'TAEKWONDO CLUB').toUpperCase()}
                             </h1>
                             <p className="text-[8.5px] font-bold tracking-[0.24em] text-gray-200 uppercase mt-1 leading-none">
                                 TAEKWONDO CLUB

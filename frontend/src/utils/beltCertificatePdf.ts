@@ -330,7 +330,7 @@ export async function generateBeltPromotionCertificatePdf(
     const beltName = promo.toBelt?.name || 'Grado';
     const fromBeltName = promo.fromBelt?.name || null;
     const displayStudent = (studentName || 'Alumno').trim();
-    const clubName = (club?.name || 'KORYO TAEKWONDO CLUB').trim();
+    const clubName = (club?.name || 'TAEKWONDO CLUB').trim();
 
     const dateStr = promo.date ? String(promo.date).split('T')[0] : new Date().toISOString().split('T')[0];
     const year = dateStr.slice(0, 4) || String(new Date().getFullYear());

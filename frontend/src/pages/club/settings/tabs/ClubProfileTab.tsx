@@ -88,7 +88,7 @@ export const ClubProfileTab: React.FC = () => {
     };
 
     const resolvedLogoUrl = logoUrl
-        ? logoUrl.startsWith('http')
+        ? logoUrl.startsWith('http') || logoUrl.startsWith('data:')
             ? logoUrl
             : `${(import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000/api' : '/api')).replace(/\/api\/?$/, '')}${logoUrl}`
         : '';

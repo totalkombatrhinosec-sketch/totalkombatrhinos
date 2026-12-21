@@ -42,6 +42,24 @@ export async function saveOptimizedAvatar(
     userId: string,
     previousUrl?: string | null
 ): Promise<string> {
+    if (process.env.VERCEL) {
+        let outBuffer = buffer;
+        let mime = 'image/webp';
+        try {
+            // eslint-disable-next-line @typescript-eslint/no-var-requires
+            const sharp = require('sharp');
+            outBuffer = await sharp(buffer)
+                .rotate()
+                .resize(400, 400, { fit: 'cover', position: 'center' })
+                .webp({ quality: 82 })
+                .toBuffer();
+        } catch {
+            // Fallback to original buffer as jpeg/png if sharp is unavailable
+            mime = 'image/jpeg';
+        }
+        return `data:${mime};base64,${outBuffer.toString('base64')}`;
+    }
+
     await fs.mkdir(AVATARS_DIR, { recursive: true });
 
     const filename = `avatar-${userId.slice(0, 8)}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}.webp`;

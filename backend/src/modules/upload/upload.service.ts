@@ -58,7 +58,14 @@ export class UploadService {
             }
         }
 
-        const localPath = path.join(__dirname, '../../../uploads', key);
+        if (process.env.VERCEL && file.mimetype.startsWith('image/')) {
+            return `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
+        }
+
+        const uploadsRoot = process.env.VERCEL
+            ? '/tmp/uploads'
+            : path.join(__dirname, '../../../uploads');
+        const localPath = path.join(uploadsRoot, key);
         await fs.mkdir(path.dirname(localPath), { recursive: true });
         await fs.writeFile(localPath, file.buffer);
         return `/uploads/${key}`;
@@ -67,8 +74,12 @@ export class UploadService {
     async deleteFile(fileUrl?: string | null): Promise<void> {
         if (!fileUrl) return;
 
+        if (fileUrl.startsWith('data:')) return;
+
         if (fileUrl.startsWith('/uploads/')) {
-            const uploadsRoot = path.resolve(__dirname, '../../../uploads');
+            const uploadsRoot = process.env.VERCEL
+                ? path.resolve('/tmp/uploads')
+                : path.resolve(__dirname, '../../../uploads');
             const relativePath = fileUrl.replace(/^\/uploads\//, '');
             const targetPath = path.resolve(uploadsRoot, relativePath);
 

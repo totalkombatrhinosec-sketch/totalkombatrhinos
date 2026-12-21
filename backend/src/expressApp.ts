@@ -67,9 +67,10 @@ const staticOptions = {
     lastModified: true,
     setHeaders: staticCorsHeaders,
 };
-app.use('/uploads/documents', express.static(path.join(__dirname, '../uploads/documents'), staticOptions));
-app.use('/uploads/events', express.static(path.join(__dirname, '../uploads/events'), staticOptions));
-app.use('/uploads', express.static(path.join(__dirname, '../uploads'), staticOptions));
+const uploadsRoot = process.env.VERCEL ? '/tmp/uploads' : path.join(__dirname, '../uploads');
+app.use('/uploads/documents', express.static(path.join(uploadsRoot, 'documents'), staticOptions));
+app.use('/uploads/events', express.static(path.join(uploadsRoot, 'events'), staticOptions));
+app.use('/uploads', express.static(uploadsRoot, staticOptions));
 
 // ─── HEALTH CHECK ─────────────────────────────────────────────
 app.get('/api/health', (_req, res) => {

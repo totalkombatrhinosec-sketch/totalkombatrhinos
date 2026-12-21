@@ -101,31 +101,48 @@ export class EventsController {
             const event = await this.verifyEventClub(eventId, req, res);
             if (!event) return;
 
-            const uploadsDir = path.join(__dirname, '../../../uploads/events');
-            
-            // Ensure directory exists
-            try {
-                await fs.access(uploadsDir);
-            } catch {
-                await fs.mkdir(uploadsDir, { recursive: true });
+            let imageUrl: string;
+            if (process.env.VERCEL) {
+                let outBuffer = req.file.buffer;
+                let mime = 'image/webp';
+                try {
+                    // eslint-disable-next-line @typescript-eslint/no-var-requires
+                    const sharp = require('sharp');
+                    outBuffer = await sharp(req.file.buffer)
+                        .resize({ height: 500, withoutEnlargement: true })
+                        .webp({ quality: 80 })
+                        .toBuffer();
+                } catch {
+                    mime = req.file.mimetype || 'image/jpeg';
+                }
+                imageUrl = `data:${mime};base64,${outBuffer.toString('base64')}`;
+            } else {
+                const uploadsDir = path.join(__dirname, '../../../uploads/events');
+
+                // Ensure directory exists
+                try {
+                    await fs.access(uploadsDir);
+                } catch {
+                    await fs.mkdir(uploadsDir, { recursive: true });
+                }
+
+                const filename = `${eventId}-${crypto.randomBytes(4).toString('hex')}.webp`;
+                const filePath = path.join(uploadsDir, filename);
+
+                // Process image with sharp (lazy-load so serverless never crashes at startup)
+                try {
+                    // eslint-disable-next-line @typescript-eslint/no-var-requires
+                    const sharp = require('sharp');
+                    await sharp(req.file.buffer)
+                        .resize({ height: 500, withoutEnlargement: true })
+                        .webp({ quality: 80 })
+                        .toFile(filePath);
+                } catch {
+                    await fs.writeFile(filePath, req.file.buffer);
+                }
+
+                imageUrl = `/uploads/events/${filename}`;
             }
-
-            const filename = `${eventId}-${crypto.randomBytes(4).toString('hex')}.webp`;
-            const filePath = path.join(uploadsDir, filename);
-
-            // Process image with sharp (lazy-load so serverless never crashes at startup)
-            try {
-                // eslint-disable-next-line @typescript-eslint/no-var-requires
-                const sharp = require('sharp');
-                await sharp(req.file.buffer)
-                    .resize({ height: 500, withoutEnlargement: true })
-                    .webp({ quality: 80 })
-                    .toFile(filePath);
-            } catch {
-                await fs.writeFile(filePath, req.file.buffer);
-            }
-
-            const imageUrl = `/uploads/events/${filename}`;
             
             // Update in DB (which also cleans up old image)
             const updatedEvent = await this.service.updateImage(eventId, imageUrl);

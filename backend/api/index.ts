@@ -1,42 +1,47 @@
 import 'reflect-metadata';
 import type { Request, Response } from 'express';
-import { AppDataSource } from '../src/config/database.config';
-import app from '../src/app';
 
 let initPromise: Promise<void> | null = null;
+let cachedApp: any = null;
+let cachedDataSource: any = null;
 
-const ensureDatabaseReady = async () => {
-    if (AppDataSource.isInitialized) return;
-    if (!initPromise) {
-        initPromise = AppDataSource.initialize()
-            .then(() => undefined)
-            .catch((err) => {
-                initPromise = null;
-                throw err;
-            });
+const getAppAndDb = async () => {
+    if (!cachedApp || !cachedDataSource) {
+        const dbMod = await import('../src/config/database.config');
+        const appMod = await import('../src/app');
+        cachedDataSource = dbMod.AppDataSource;
+        cachedApp = appMod.default;
     }
-    await initPromise;
+
+    if (!cachedDataSource.isInitialized) {
+        if (!initPromise) {
+            initPromise = cachedDataSource
+                .initialize()
+                .then(() => undefined)
+                .catch((err: any) => {
+                    initPromise = null;
+                    throw err;
+                });
+        }
+        await initPromise;
+    }
+
+    return cachedApp;
 };
 
 export default async function handler(req: Request, res: Response) {
     try {
-        await ensureDatabaseReady();
+        const app = await getAppAndDb();
         return app(req, res);
     } catch (error: any) {
-        console.error('Vercel handler DB init error:', error);
-        if (req.url?.startsWith('/api/health')) {
-            return res.status(200).json({
-                success: false,
-                message: 'API running, database connection failed',
-                dbError: error?.message || 'Unknown database error',
-                hasDatabaseUrl: Boolean(process.env.DATABASE_URL),
-                dbType: process.env.DB_TYPE || 'postgres',
-            });
-        }
-        return res.status(500).json({
+        console.error('Vercel handler fatal error:', error);
+        return res.status(req.url?.startsWith('/api/health') ? 200 : 500).json({
             success: false,
-            message: 'Database connection error',
-            detail: error?.message || 'Could not initialize database connection',
+            message: 'Backend initialization failed',
+            error: error?.message || String(error),
+            stack: process.env.NODE_ENV === 'development' ? error?.stack : undefined,
+            hasDatabaseUrl: Boolean(process.env.DATABASE_URL),
+            dbType: process.env.DB_TYPE || 'postgres',
         });
     }
 }

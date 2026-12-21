@@ -6,7 +6,7 @@ import { RefreshToken } from '../../entities/refresh-token.entity';
 import { CreateStudentDto, UpdateStudentDto, ChangeBeltDto, ChangeStatusDto } from './students.dto';
 import { AppError } from '../../utils/app-error';
 import { sqlLikeInsensitive } from '../../utils/sqlDialect';
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import { Brackets } from 'typeorm';
 
 const formatPersonName = (value: string): string =>

@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import { AppDataSource } from '../../config/database.config';
 import { User, UserRole } from '../../entities/user.entity';
 import { saveOptimizedAvatar } from '../../utils/avatar.util';

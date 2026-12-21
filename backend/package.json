@@ -5,7 +5,7 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only -r tsconfig-paths/register src/server.ts",
-    "build": "tsc",
+    "build": "tsc && esbuild dist/vercel.js --bundle --platform=node --target=node20 --format=cjs --outfile=dist/vercel.bundle.js --external:pg-native --external:sharp",
     "start": "node dist/server.js",
     "typeorm": "typeorm-ts-node-commonjs"
   },
@@ -17,6 +17,7 @@
     "@types/compression": "^1.8.1",
     "@types/sharp": "^0.31.1",
     "bcrypt": "^6.0.0",
+    "bcryptjs": "^3.0.3",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.3",
     "compression": "^1.8.2",
@@ -39,6 +40,7 @@
   "devDependencies": {
     "@faker-js/faker": "^10.3.0",
     "@types/bcrypt": "^6.0.0",
+    "@types/bcryptjs": "^2.4.6",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
@@ -47,6 +49,7 @@
     "@types/node": "^25.2.3",
     "@types/supertest": "^6.0.3",
     "@types/uuid": "^10.0.0",
+    "esbuild": "^0.28.2",
     "supertest": "^7.2.2",
     "ts-node-dev": "^2.0.0",
     "tsconfig-paths": "^4.2.0",

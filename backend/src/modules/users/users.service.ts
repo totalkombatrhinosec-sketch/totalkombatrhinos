@@ -1,4 +1,4 @@
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import { AppDataSource } from '../../config/database.config';
 import { User, UserRole } from '../../entities/user.entity';
 import { envConfig } from '../../config/env.config';

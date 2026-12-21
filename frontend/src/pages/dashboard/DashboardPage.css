@@ -1,0 +1,104 @@
+.dashboard {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: var(--space-lg);
+    min-height: 100vh;
+}
+
+/* Header */
+.dashboard__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-md) 0;
+    margin-bottom: var(--space-xl);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.dashboard__brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+}
+
+.dashboard__logo {
+    font-size: 1.8rem;
+}
+
+.dashboard__logo-text {
+    font-size: var(--font-size-xl);
+    font-weight: 800;
+}
+
+/* Welcome */
+.dashboard__welcome {
+    margin-bottom: var(--space-xl);
+}
+
+.dashboard__welcome-content {
+    text-align: center;
+    padding: var(--space-xl);
+}
+
+.dashboard__welcome-content h1 {
+    font-size: var(--font-size-3xl);
+    font-weight: 700;
+    margin-bottom: var(--space-sm);
+}
+
+.dashboard__role {
+    font-size: var(--font-size-lg);
+    color: var(--color-text-secondary);
+    margin-bottom: var(--space-xs);
+}
+
+.dashboard__email {
+    font-size: var(--font-size-sm);
+    color: var(--color-text-muted);
+}
+
+/* Grid */
+.dashboard__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: var(--space-lg);
+    margin-bottom: var(--space-xl);
+}
+
+.dashboard__card-icon {
+    font-size: 2rem;
+    margin-bottom: var(--space-md);
+}
+
+.dashboard__grid h3 {
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+    margin-bottom: var(--space-xs);
+}
+
+.dashboard__grid p {
+    font-size: var(--font-size-sm);
+    color: var(--color-text-muted);
+}
+
+/* Status */
+.dashboard__status {
+    text-align: center;
+    padding: var(--space-xl);
+}
+
+.dashboard__status p {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    margin-bottom: var(--space-xs);
+}
+
+@media (max-width: 768px) {
+    .dashboard__welcome-content h1 {
+        font-size: var(--font-size-2xl);
+    }
+
+    .dashboard__grid {
+        grid-template-columns: 1fr;
+    }
+}

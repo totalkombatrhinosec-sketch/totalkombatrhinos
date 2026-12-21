@@ -1,0 +1,58 @@
+import fs from 'fs/promises';
+import path from 'path';
+import crypto from 'crypto';
+import multer from 'multer';
+import sharp from 'sharp';
+import { AppError } from './app-error';
+
+const AVATARS_DIR = path.join(__dirname, '../../uploads/avatars');
+const AVATAR_PREFIX = '/uploads/avatars/';
+
+export const avatarMemoryUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 5 * 1024 * 1024 },
+    fileFilter: (_req, file, cb) => {
+        const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+        if (allowed.includes(file.mimetype)) {
+            cb(null, true);
+        } else {
+            cb(new AppError('Formato inválido. Usa JPG, PNG, WebP o GIF.', 400) as any, false);
+        }
+    },
+});
+
+async function deletePreviousAvatar(previousUrl?: string | null): Promise<void> {
+    if (!previousUrl || !previousUrl.startsWith(AVATAR_PREFIX)) return;
+    const safeName = path.basename(previousUrl);
+    if (!safeName || safeName.includes('..')) return;
+    try {
+        await fs.unlink(path.join(AVATARS_DIR, safeName));
+    } catch {
+        // Ignore if file already missing
+    }
+}
+
+/**
+ * Optimizes an uploaded profile photo to a 400x400 WebP image and removes
+ * the previous avatar file from /uploads/avatars/ to avoid orphan files.
+ */
+export async function saveOptimizedAvatar(
+    buffer: Buffer,
+    userId: string,
+    previousUrl?: string | null
+): Promise<string> {
+    await fs.mkdir(AVATARS_DIR, { recursive: true });
+
+    const filename = `avatar-${userId.slice(0, 8)}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}.webp`;
+    const filePath = path.join(AVATARS_DIR, filename);
+
+    await sharp(buffer)
+        .rotate()
+        .resize(400, 400, { fit: 'cover', position: 'center' })
+        .webp({ quality: 82 })
+        .toFile(filePath);
+
+    await deletePreviousAvatar(previousUrl);
+
+    return `${AVATAR_PREFIX}${filename}`;
+}

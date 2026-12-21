@@ -1,0 +1,44 @@
+/* Estilos para sobrescribir la UI por defecto fea de html5-qrcode */
+#reader {
+    border: none !important;
+    width: 100% !important;
+}
+
+#reader__dashboard_section_csr span {
+    font-family: inherit !important;
+    font-size: 14px !important;
+}
+
+#reader__dashboard_section_swaplink {
+    text-decoration: none !important;
+    color: #6c5ce7 !important;
+    font-weight: bold !important;
+}
+
+#reader button {
+    background-color: white !important;
+    color: #374151 !important;
+    border: 1px solid #d1d5db !important;
+    padding: 8px 16px !important;
+    border-radius: 8px !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    cursor: pointer !important;
+    margin: 4px !important;
+    transition: all 0.2s !important;
+}
+
+#reader button:hover {
+    background-color: #f3f4f6 !important;
+}
+
+/* Ocultar el marco que viene por defecto y los enlaces molestos */
+#reader__scan_region img {
+    display: none !important;
+}
+
+/* Hacer que el video llene bien el espacio */
+#reader video {
+    object-fit: cover !important;
+    border-radius: 12px !important;
+}

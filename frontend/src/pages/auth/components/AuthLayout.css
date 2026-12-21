@@ -1,0 +1,201 @@
+.auth-layout {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-md);
+    position: relative;
+    overflow: hidden;
+}
+
+/* ─── Animated Background ─────────────────────────────────── */
+.auth-layout__bg {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+}
+
+.auth-layout__orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.15;
+}
+
+.auth-layout__orb--1 {
+    width: 400px;
+    height: 400px;
+    background: var(--color-accent-primary);
+    top: -100px;
+    right: -100px;
+    animation: float1 8s ease-in-out infinite;
+}
+
+.auth-layout__orb--2 {
+    width: 300px;
+    height: 300px;
+    background: var(--color-accent-purple);
+    bottom: -50px;
+    left: -50px;
+    animation: float2 10s ease-in-out infinite;
+}
+
+.auth-layout__orb--3 {
+    width: 200px;
+    height: 200px;
+    background: var(--color-accent-cyan);
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    animation: float3 12s ease-in-out infinite;
+}
+
+.auth-layout__grid {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    background-image:
+        linear-gradient(rgba(233, 69, 96, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(233, 69, 96, 0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+}
+
+@keyframes float1 {
+
+    0%,
+    100% {
+        transform: translate(0, 0);
+    }
+
+    33% {
+        transform: translate(30px, 30px);
+    }
+
+    66% {
+        transform: translate(-20px, 20px);
+    }
+}
+
+@keyframes float2 {
+
+    0%,
+    100% {
+        transform: translate(0, 0);
+    }
+
+    33% {
+        transform: translate(-30px, -20px);
+    }
+
+    66% {
+        transform: translate(20px, -30px);
+    }
+}
+
+@keyframes float3 {
+
+    0%,
+    100% {
+        transform: translate(-50%, -50%) scale(1);
+    }
+
+    50% {
+        transform: translate(-50%, -50%) scale(1.2);
+    }
+}
+
+/* ─── Content ──────────────────────────────────────────────── */
+.auth-layout__content {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 440px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-xl);
+}
+
+/* ─── Brand ────────────────────────────────────────────────── */
+.auth-layout__brand {
+    text-align: center;
+}
+
+.auth-layout__logo {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    justify-content: center;
+}
+
+.auth-layout__logo-icon {
+    font-size: 2.5rem;
+    filter: drop-shadow(0 0 10px rgba(233, 69, 96, 0.5));
+}
+
+.auth-layout__logo-text {
+    font-size: var(--font-size-4xl);
+    font-weight: 900;
+    letter-spacing: -0.02em;
+}
+
+.auth-layout__logo-sub {
+    font-size: var(--font-size-lg);
+    font-weight: 300;
+    color: var(--color-text-muted);
+    margin-left: -4px;
+}
+
+/* ─── Header ───────────────────────────────────────────────── */
+.auth-layout__header {
+    text-align: center;
+}
+
+.auth-layout__title {
+    font-size: var(--font-size-2xl);
+    font-weight: 700;
+    color: var(--color-text-primary);
+    margin-bottom: var(--space-xs);
+}
+
+.auth-layout__subtitle {
+    font-size: var(--font-size-sm);
+    color: var(--color-text-secondary);
+    line-height: 1.5;
+}
+
+/* ─── Form Container ──────────────────────────────────────── */
+.auth-layout__form-container {
+    width: 100%;
+    background: var(--gradient-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    padding: var(--space-xl);
+    box-shadow: var(--shadow-lg);
+    backdrop-filter: blur(10px);
+}
+
+/* ─── Footer ───────────────────────────────────────────────── */
+.auth-layout__footer {
+    text-align: center;
+}
+
+.auth-layout__footer p {
+    font-size: var(--font-size-xs);
+    color: var(--color-text-muted);
+}
+
+/* ─── Responsive ───────────────────────────────────────────── */
+@media (min-width: 768px) {
+    .auth-layout__form-container {
+        padding: var(--space-2xl);
+    }
+
+    .auth-layout__title {
+        font-size: var(--font-size-3xl);
+    }
+}

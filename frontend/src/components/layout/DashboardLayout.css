@@ -1,0 +1,47 @@
+.dashboard-layout {
+    display: flex;
+    min-height: 100vh;
+    background-color: var(--color-bg-primary);
+}
+
+.dashboard-layout__main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    margin-left: 260px;
+    /* Sidebar width */
+    transition: margin-left var(--transition-normal);
+    width: calc(100% - 260px);
+}
+
+.dashboard-layout__content {
+    flex: 1;
+    padding: 2rem;
+    overflow-y: auto;
+}
+
+.global-loader-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: var(--color-bg-overlay);
+    backdrop-filter: blur(4px);
+    z-index: var(--z-toast) + 100;
+    /* Highest */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+@media (max-width: 1024px) {
+    .dashboard-layout__main {
+        margin-left: 0;
+        width: 100%;
+    }
+
+    .dashboard-layout__content {
+        padding: 1rem;
+    }
+}

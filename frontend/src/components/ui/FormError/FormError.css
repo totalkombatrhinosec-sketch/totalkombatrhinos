@@ -1,0 +1,20 @@
+.form-error {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+    background: rgba(255, 107, 129, 0.1);
+    border: 1px solid rgba(255, 107, 129, 0.3);
+    border-radius: var(--radius-sm);
+    margin-top: var(--space-xs);
+}
+
+.form-error__icon {
+    font-size: var(--font-size-sm);
+    flex-shrink: 0;
+}
+
+.form-error__text {
+    font-size: var(--font-size-sm);
+    color: var(--color-text-error);
+}

@@ -1,0 +1,147 @@
+import React, { useState, useEffect } from 'react';
+import { TopNavLayout } from '../../../components/layout/TopNavLayout';
+import { ClassSubNav } from './components/ClassSubNav';
+import { ClassesMetrics } from './components/ClassesMetrics';
+import { ClassesFilterBar, type ClassFilters } from './components/ClassesFilterBar';
+import { ClassesTable } from './components/ClassesTable';
+import { ClassFormModal } from './components/ClassFormModal';
+import { ClassesCalendarView } from './views/ClassesCalendarView';
+import { ClassesScheduleGrid } from './views/ClassesScheduleGrid';
+import { ClassesGroupsView } from './views/ClassesGroupsView';
+import { FiDownload, FiCalendar } from 'react-icons/fi';
+import { classesService, ClassGroup } from '../../../services/classes.service';
+import { SkeletonMetricCard } from '../../../components/ui';
+import { useUrlTab } from '../../../hooks/useUrlTab';
+import Swal from 'sweetalert2';
+
+const ClassesDashboard: React.FC = () => {
+    const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+    const [activeTab, setActiveTab] = useUrlTab<'todas' | 'calendario' | 'horarios' | 'grupos'>('todas', ['todas', 'calendario', 'horarios', 'grupos']);
+    const [classes, setClasses] = useState<ClassGroup[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [filters, setFilters] = useState<ClassFilters>({
+        search: '',
+        day: 'Todos',
+        level: 'Todos',
+        instructor: 'Todos',
+    });
+
+    const fetchClasses = async () => {
+        setIsLoading(true);
+        try {
+            const res = await classesService.getAll();
+            setClasses(res.data || []);
+        } catch (error) {
+            console.error('Error fetching classes:', error);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchClasses();
+    }, []);
+
+    const uniqueInstructors = Array.from(new Set(classes.map(c => c.instructorName).filter(Boolean)));
+
+    const filteredClasses = classes.filter(c => {
+        if (filters.search && !c.name.toLowerCase().includes(filters.search.toLowerCase())) return false;
+        if (filters.level !== 'Todos' && c.level !== filters.level) return false;
+        if (filters.instructor !== 'Todos' && c.instructorName !== filters.instructor) return false;
+        if (filters.day !== 'Todos') {
+            const days = c.scheduleTemplate?.daysOfWeek || c.scheduleTemplate?.days || [];
+            if (!days.some(d => d.toLowerCase().includes(filters.day.toLowerCase()))) return false;
+        }
+        return true;
+    });
+
+    const handleExport = () => {
+        if (filteredClasses.length === 0) {
+            Swal.fire('Sin datos', 'No hay clases para exportar.', 'info');
+            return;
+        }
+        const header = 'Nombre,Nivel,Instructor,Ubicación,Capacidad,Inscritos,Estado\n';
+        const body = filteredClasses
+            .map(c => `"${c.name}","${c.level || ''}","${c.instructorName || ''}","${c.location || ''}",${c.capacity},${c.enrolled ?? 0},"${c.status}"`)
+            .join('\n');
+        const blob = new Blob([header + body], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', 'clases_club.csv');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    };
+
+    return (
+        <TopNavLayout>
+            <div className="flex flex-col min-h-[calc(100vh-120px)] bg-transparent">
+                {/* Main Header */}
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+                    <div>
+                        <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight flex items-center gap-3">
+                            <span className="w-1.5 h-7 rounded-full bg-gradient-to-b from-[var(--theme-primary)] to-[var(--theme-gold)]" />
+                            <span>Clases</span>
+                        </h1>
+                        <p className="text-sm text-gray-500 mt-1">Gestiona todas las clases y entrenamientos del club.</p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3">
+                        <button
+                            onClick={() => setActiveTab('calendario')}
+                            className="bg-white border border-gray-200 hover:border-[var(--theme-gold)]/70 hover:bg-amber-50/30 text-gray-700 px-4 py-2.5 rounded-xl flex items-center gap-2 text-sm font-semibold transition-all shadow-sm"
+                        >
+                            <FiCalendar className="text-[var(--theme-primary)]" />
+                            <span>Hoy</span>
+                        </button>
+
+                        <button
+                            onClick={handleExport}
+                            className="bg-white border border-gray-200 hover:border-[var(--theme-gold)]/70 hover:bg-amber-50/30 text-gray-700 px-4 py-2.5 rounded-xl flex items-center gap-2 text-sm font-semibold transition-all shadow-sm"
+                        >
+                            <FiDownload className="text-[var(--theme-primary)]" />
+                            <span>Exportar</span>
+                        </button>
+                    </div>
+                </div>
+
+                {/* Sub Navigation */}
+                <ClassSubNav activeTab={activeTab} setActiveTab={setActiveTab} />
+
+                {/* Content Area */}
+                <div className="flex-1 pb-10">
+                    {activeTab === 'todas' && (
+                        <>
+                            {isLoading ? (
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 mb-6">
+                                    {[1, 2, 3, 4].map((i) => <SkeletonMetricCard key={i} />)}
+                                </div>
+                            ) : (
+                                <ClassesMetrics classes={filteredClasses} />
+                            )}
+                            <ClassesFilterBar
+                                filters={filters}
+                                onFilterChange={setFilters}
+                                instructors={uniqueInstructors}
+                            />
+                            <ClassesTable classes={filteredClasses} isLoading={isLoading} />
+                        </>
+                    )}
+                    {activeTab === 'calendario' && <ClassesCalendarView classes={classes} />}
+                    {activeTab === 'horarios' && <ClassesScheduleGrid />}
+                    {activeTab === 'grupos' && <ClassesGroupsView classes={classes} onCreateNew={() => setIsCreateModalOpen(true)} />}
+                </div>
+
+                <ClassFormModal
+                    isOpen={isCreateModalOpen}
+                    onClose={() => setIsCreateModalOpen(false)}
+                    onSave={fetchClasses}
+                />
+            </div>
+        </TopNavLayout>
+    );
+};
+
+export default ClassesDashboard;

@@ -1,0 +1,284 @@
+
+import { AppDataSource } from '../../config/database.config';
+import { Student, StudentStatus } from '../../entities/student.entity';
+import { User, UserRole } from '../../entities/user.entity';
+import { RefreshToken } from '../../entities/refresh-token.entity';
+import { CreateStudentDto, UpdateStudentDto, ChangeBeltDto, ChangeStatusDto } from './students.dto';
+import { AppError } from '../../utils/app-error';
+import { sqlLikeInsensitive } from '../../utils/sqlDialect';
+import bcrypt from 'bcrypt';
+import { Brackets } from 'typeorm';
+
+const formatPersonName = (value: string): string =>
+    value
+        .trim()
+        .replace(/\s+/g, ' ')
+        .toLowerCase()
+        .replace(/(^|\s)\S/g, (char) => char.toUpperCase());
+
+export class StudentsService {
+    private studentRepo = AppDataSource.getRepository(Student);
+    private userRepo = AppDataSource.getRepository(User);
+
+    async create(data: CreateStudentDto, clubId: string): Promise<Student> {
+        return await AppDataSource.transaction(async (manager) => {
+            // 1. Check if email exists
+            const existingUser = await manager.findOne(User, { where: { email: data.email } });
+            if (existingUser) {
+                throw new AppError('User with this email already exists', 400);
+            }
+
+            // 2. Create User
+            const salt = await bcrypt.genSalt(10);
+            const hashedPassword = await bcrypt.hash(data.password || 'Taekwondo123!', salt);
+
+            const newUser = manager.create(User, {
+                email: data.email,
+                password: hashedPassword,
+                firstName: formatPersonName(data.firstName),
+                lastName: formatPersonName(data.lastName),
+                role: UserRole.STUDENT_PARENT,
+                clubId: clubId, // Assign to club
+                isVerified: true // Auto verify for now
+            });
+            const savedUser = await manager.save(newUser);
+
+            // 3. Generate customId
+            const studentCount = await manager.count(Student, { where: { clubId } });
+            const customId = `ALU-${String(studentCount + 1).padStart(6, '0')}`;
+
+            // 4. Create Student
+            const newStudent = manager.create(Student, {
+                userId: savedUser.id,
+                clubId: clubId,
+                beltLevel: data.beltLevel,
+                birthDate: new Date(data.birthDate),
+                joinDate: data.joinDate ? new Date(data.joinDate) : new Date(),
+                status: StudentStatus.ACTIVE,
+                points: 0,
+                customId: customId,
+                gender: data.gender,
+                phone: data.phone,
+                address: data.address
+            });
+            const savedStudent = await manager.save(newStudent);
+
+            // Return complete object
+            savedStudent.user = savedUser;
+            return savedStudent;
+        });
+    }
+
+    async update(id: string, data: UpdateStudentDto, clubId: string): Promise<Student> {
+        const student = await this.studentRepo.findOne({
+            where: { id, clubId },
+            relations: ['user']
+        });
+        if (!student) throw new AppError('Student not found', 404);
+
+        // Update User info if present
+        if (data.firstName !== undefined || data.lastName !== undefined || data.email !== undefined) {
+            if (data.firstName !== undefined) student.user.firstName = formatPersonName(data.firstName);
+            if (data.lastName !== undefined) student.user.lastName = formatPersonName(data.lastName);
+            if (data.email !== undefined) {
+                // Check if email is being changed and is already taken
+                if (data.email !== student.user.email) {
+                    const existingUser = await this.userRepo.findOne({ where: { email: data.email } });
+                    if (existingUser) throw new AppError('Email is already in use by another user', 400);
+                }
+                student.user.email = data.email;
+            }
+            await this.userRepo.save(student.user);
+        }
+
+        // Update Student info
+        if (data.birthDate !== undefined) student.birthDate = new Date(data.birthDate);
+        if (data.phone !== undefined) student.phone = data.phone;
+        if (data.address !== undefined) student.address = data.address;
+        if (data.gender !== undefined) student.gender = data.gender;
+        if (data.beltLevel !== undefined) student.beltLevel = data.beltLevel;
+
+        return await this.studentRepo.save(student);
+    }
+
+    async findAll(clubId: string, page: number = 1, limit: number = 10, search?: string, belt?: string, status?: StudentStatus) {
+        const query = this.studentRepo.createQueryBuilder('student')
+            .leftJoinAndSelect('student.user', 'user')
+            .where('student.clubId = :clubId', { clubId });
+
+        if (search) {
+            query.andWhere(new Brackets(qb => {
+                qb.where(sqlLikeInsensitive('user.firstName', 'search'), { search: `%${search}%` })
+                    .orWhere(sqlLikeInsensitive('user.lastName', 'search'), { search: `%${search}%` })
+                    .orWhere(sqlLikeInsensitive('user.email', 'search'), { search: `%${search}%` });
+            }));
+        }
+
+        if (belt) {
+            query.andWhere('student.beltLevel = :belt', { belt });
+        }
+
+        if (status) {
+            query.andWhere('student.status = :status', { status });
+        }
+
+        const [data, total] = await query
+            .orderBy('student.createdAt', 'DESC')
+            .skip((page - 1) * limit)
+            .take(limit)
+            .getManyAndCount();
+
+        return {
+            data: data.map(s => ({
+                id: s.id,
+                firstName: s.user?.firstName,
+                lastName: s.user?.lastName,
+                email: s.user?.email,
+                beltLevel: s.beltLevel,
+                status: s.status,
+                points: s.points,
+                joinDate: s.joinDate,
+                birthDate: s.birthDate,
+                customId: s.customId,
+                gender: s.gender,
+                phone: s.phone,
+                address: s.address,
+                profileImage: s.user?.profileImage
+            })),
+            pagination: {
+                currentPage: page,
+                totalPages: Math.ceil(total / limit),
+                total: total,
+            },
+        };
+    }
+
+    async findById(id: string, clubId: string): Promise<Student> {
+        const student = await this.studentRepo.findOne({
+            where: { id, clubId },
+            relations: ['user']
+        });
+        if (!student) throw new AppError('Student not found', 404);
+        return student;
+    }
+
+    async findByCustomId(customId: string, clubId: string): Promise<Student> {
+        const student = await this.studentRepo.findOne({
+            where: { customId, clubId },
+            relations: ['user']
+        });
+        if (!student) throw new AppError('Student not found', 404);
+        return student;
+    }
+
+    async changeBelt(id: string, data: ChangeBeltDto, clubId: string): Promise<Student> {
+        const student = await this.studentRepo.findOne({ where: { id, clubId } });
+        if (!student) throw new AppError('Student not found', 404);
+
+        // TODO: Validate belt sequence if strict rules are needed
+        // For now, just update
+        student.beltLevel = data.newBelt;
+        return await this.studentRepo.save(student);
+    }
+
+    async changeStatus(id: string, data: ChangeStatusDto, clubId: string): Promise<Student> {
+        const student = await this.studentRepo.findOne({ where: { id, clubId } });
+        if (!student) throw new AppError('Student not found', 404);
+
+        student.status = data.status;
+        return await this.studentRepo.save(student);
+    }
+
+    async updateCredentials(
+        id: string,
+        clubId: string,
+        data: { email?: string; password?: string; portalAccess?: boolean }
+    ) {
+        return await AppDataSource.transaction(async (manager) => {
+            const student = await manager.findOne(Student, {
+                where: { id, clubId },
+                relations: ['user'],
+            });
+            if (!student || !student.user) {
+                throw new AppError('Alumno no encontrado en este club', 404);
+            }
+
+            const user = student.user;
+            let shouldRevokeSessions = false;
+
+            if (data.email !== undefined) {
+                const normalizedEmail = String(data.email).toLowerCase().trim();
+                if (!normalizedEmail || !normalizedEmail.includes('@')) {
+                    throw new AppError('Ingresa un correo electrónico válido', 400);
+                }
+                if (normalizedEmail !== user.email) {
+                    const existing = await manager.findOne(User, { where: { email: normalizedEmail } });
+                    if (existing && existing.id !== user.id) {
+                        throw new AppError('Este correo ya está en uso por otra cuenta', 409);
+                    }
+                    user.email = normalizedEmail;
+                }
+            }
+
+            if (data.password !== undefined && data.password.trim().length > 0) {
+                const rawPassword = data.password.trim();
+                if (rawPassword.length < 6) {
+                    throw new AppError('La contraseña debe tener al menos 6 caracteres', 400);
+                }
+                const salt = await bcrypt.genSalt(10);
+                user.password = await bcrypt.hash(rawPassword, salt);
+                user.failedAttempts = 0;
+                shouldRevokeSessions = true;
+            }
+
+            if (data.portalAccess !== undefined) {
+                if (data.portalAccess) {
+                    user.isVerified = true;
+                    user.failedAttempts = 0;
+                    user.lockUntil = null;
+                } else {
+                    user.isVerified = false;
+                    user.lockUntil = new Date('2099-12-31T23:59:59Z');
+                    shouldRevokeSessions = true;
+                }
+            }
+
+            await manager.save(User, user);
+
+            if (shouldRevokeSessions) {
+                await manager.delete(RefreshToken, { userId: user.id });
+            }
+
+            return {
+                studentId: student.id,
+                customId: student.customId,
+                email: user.email,
+                portalAccess: !user.lockUntil || user.lockUntil <= new Date(),
+            };
+        });
+    }
+
+    async delete(id: string, adminId: string, data: { password?: string }, clubId: string): Promise<void> {
+        return await AppDataSource.transaction(async (manager) => {
+            // 1. Find Admin and verify password
+            const admin = await manager.findOne(User, { where: { id: adminId } });
+            if (!admin) throw new AppError('Admin user not found', 404);
+            
+            const isPasswordValid = await bcrypt.compare(data.password || '', admin.password);
+            if (!isPasswordValid) throw new AppError('Invalid password', 401);
+
+            // 2. Find Student with User relation
+            const student = await manager.findOne(Student, { 
+                where: { id, clubId },
+                relations: ['user']
+            });
+            if (!student) throw new AppError('Student not found', 404);
+
+            // 3. Hard Delete Student and User
+            await manager.delete(Student, student.id);
+            if (student.user) {
+                await manager.delete(User, student.user.id);
+            }
+        });
+    }
+}

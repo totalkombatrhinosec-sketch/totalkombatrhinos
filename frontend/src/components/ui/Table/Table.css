@@ -1,0 +1,54 @@
+/* Table Container and Base Styles */
+.table-container {
+    width: 100%;
+    overflow-x: auto;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border);
+    background-color: var(--color-bg-card);
+    box-shadow: var(--shadow-md);
+}
+
+.table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    text-align: left;
+}
+
+.table thead th {
+    background-color: var(--color-bg-secondary);
+    color: var(--color-text-secondary);
+    font-weight: 600;
+    font-size: 0.875rem;
+    padding: 1rem;
+    border-bottom: 1px solid var(--color-border);
+    white-space: nowrap;
+}
+
+.table tbody td {
+    padding: 1rem;
+    color: var(--color-text-primary);
+    border-bottom: 1px solid var(--color-border);
+    font-size: 0.95rem;
+    vertical-align: middle;
+}
+
+/* Hover effect on rows */
+.table tbody tr {
+    transition: background-color 0.2s ease;
+}
+
+.table tbody tr:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+}
+
+/* Last row border fix */
+.table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* Mobile responsive card view styles if needed via media query or specific class */
+@media (max-width: 768px) {
+    /* Optional: Force horizontal scroll or change to card view if implemented */
+    /* For now keeping scroll */
+}

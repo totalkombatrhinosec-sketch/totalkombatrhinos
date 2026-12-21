@@ -2,10 +2,11 @@ import fs from 'fs/promises';
 import path from 'path';
 import crypto from 'crypto';
 import multer from 'multer';
-import sharp from 'sharp';
 import { AppError } from './app-error';
 
-const AVATARS_DIR = path.join(__dirname, '../../uploads/avatars');
+const AVATARS_DIR = process.env.VERCEL
+    ? '/tmp/uploads/avatars'
+    : path.join(__dirname, '../../uploads/avatars');
 const AVATAR_PREFIX = '/uploads/avatars/';
 
 export const avatarMemoryUpload = multer({
@@ -46,11 +47,18 @@ export async function saveOptimizedAvatar(
     const filename = `avatar-${userId.slice(0, 8)}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}.webp`;
     const filePath = path.join(AVATARS_DIR, filename);
 
-    await sharp(buffer)
-        .rotate()
-        .resize(400, 400, { fit: 'cover', position: 'center' })
-        .webp({ quality: 82 })
-        .toFile(filePath);
+    try {
+        // Lazy-load sharp so native addon issues never block serverless startup
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const sharp = require('sharp');
+        await sharp(buffer)
+            .rotate()
+            .resize(400, 400, { fit: 'cover', position: 'center' })
+            .webp({ quality: 82 })
+            .toFile(filePath);
+    } catch {
+        await fs.writeFile(filePath, buffer);
+    }
 
     await deletePreviousAvatar(previousUrl);
 

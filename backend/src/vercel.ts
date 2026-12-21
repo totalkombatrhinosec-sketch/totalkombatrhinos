@@ -1,45 +1,34 @@
+import 'reflect-metadata';
 import express, { type Request, type Response, type NextFunction } from 'express';
+import { AppDataSource } from './config/database.config';
+import app from './app';
 
 const vercelApp = express();
 
 let initPromise: Promise<void> | null = null;
-let cachedApp: any = null;
-let cachedDataSource: any = null;
 
-const getAppAndDb = async () => {
-    if (!cachedApp || !cachedDataSource) {
-        await import('reflect-metadata');
-        const dbMod = await import('./config/database.config');
-        const appMod = await import('./app');
-        cachedDataSource = dbMod.AppDataSource;
-        cachedApp = appMod.default;
+const ensureDatabaseReady = async () => {
+    if (AppDataSource.isInitialized) return;
+    if (!initPromise) {
+        initPromise = AppDataSource.initialize()
+            .then(() => undefined)
+            .catch((err: any) => {
+                initPromise = null;
+                throw err;
+            });
     }
-
-    if (!cachedDataSource.isInitialized) {
-        if (!initPromise) {
-            initPromise = cachedDataSource
-                .initialize()
-                .then(() => undefined)
-                .catch((err: any) => {
-                    initPromise = null;
-                    throw err;
-                });
-        }
-        await initPromise;
-    }
-
-    return cachedApp;
+    await initPromise;
 };
 
 vercelApp.use(async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const app = await getAppAndDb();
+        await ensureDatabaseReady();
         return app(req, res, next);
     } catch (error: any) {
-        console.error('Vercel Express startup error:', error);
+        console.error('Vercel Express DB init error:', error);
         return res.status(req.url?.startsWith('/api/health') ? 200 : 500).json({
             success: false,
-            message: 'Backend initialization failed',
+            message: 'Backend database initialization failed',
             error: error?.message || String(error),
             hasDatabaseUrl: Boolean(process.env.DATABASE_URL),
             dbType: process.env.DB_TYPE || 'postgres',

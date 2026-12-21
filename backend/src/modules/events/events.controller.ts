@@ -3,7 +3,6 @@ import { EventsService } from './events.service';
 import { AppDataSource } from '../../config/database.config';
 import { Student } from '../../entities/student.entity';
 import { UserRole } from '../../entities/user.entity';
-import sharp from 'sharp';
 import path from 'path';
 import fs from 'fs/promises';
 import crypto from 'crypto';
@@ -114,11 +113,17 @@ export class EventsController {
             const filename = `${eventId}-${crypto.randomBytes(4).toString('hex')}.webp`;
             const filePath = path.join(uploadsDir, filename);
 
-            // Process image with sharp
-            await sharp(req.file.buffer)
-                .resize({ height: 500, withoutEnlargement: true })
-                .webp({ quality: 80 })
-                .toFile(filePath);
+            // Process image with sharp (lazy-load so serverless never crashes at startup)
+            try {
+                // eslint-disable-next-line @typescript-eslint/no-var-requires
+                const sharp = require('sharp');
+                await sharp(req.file.buffer)
+                    .resize({ height: 500, withoutEnlargement: true })
+                    .webp({ quality: 80 })
+                    .toFile(filePath);
+            } catch {
+                await fs.writeFile(filePath, req.file.buffer);
+            }
 
             const imageUrl = `/uploads/events/${filename}`;
             

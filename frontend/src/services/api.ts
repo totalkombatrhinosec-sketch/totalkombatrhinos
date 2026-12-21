@@ -4,7 +4,7 @@ import { useUiStore } from '../store/ui.store';
 import { getAuthPortal, getPortalTokenKey } from '../utils/authPortal';
 import { normalizePersonNamesInPayload } from '../utils/formatName';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
+import { API_URL } from '../utils/apiBase';
 
 const api = axios.create({
     baseURL: API_URL,

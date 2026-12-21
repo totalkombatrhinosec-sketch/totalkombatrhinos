@@ -50,7 +50,7 @@ const VerifyPromotionPage: React.FC = () => {
     const resolvedLogoUrl = (() => {
         if (!data?.clubLogo) return null;
         if (data.clubLogo.startsWith('http') || data.clubLogo.startsWith('data:')) return data.clubLogo;
-        const base = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace('/api', '');
+        const base = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000/api' : '/api')).replace('/api', '');
         return `${base}${data.clubLogo.startsWith('/') ? '' : '/'}${data.clubLogo}`;
     })();
 

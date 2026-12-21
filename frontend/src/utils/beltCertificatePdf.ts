@@ -112,7 +112,7 @@ interface LoadedLogoAssets {
 
 async function loadClubLogoAssets(logoUrl?: string | null): Promise<LoadedLogoAssets> {
     if (!logoUrl) return { logoDataUrl: null, watermarkDataUrl: null };
-    const apiBase = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace(/\/api\/?$/, '');
+    const apiBase = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000/api' : '/api')).replace(/\/api\/?$/, '');
     const resolvedUrl = logoUrl.startsWith('http') || logoUrl.startsWith('data:')
         ? logoUrl
         : `${apiBase}${logoUrl.startsWith('/') ? '' : '/'}${logoUrl}`;

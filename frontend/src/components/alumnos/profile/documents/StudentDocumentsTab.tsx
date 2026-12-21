@@ -36,7 +36,7 @@ export const StudentDocumentsTab: React.FC<StudentDocumentsTabProps> = ({ studen
                     size: sizeText,
                     date: d.uploadedAt ? format(new Date(d.uploadedAt), 'dd/MM/yyyy') : '',
                     status: 'vigente',
-                    url: `http://localhost:4000/uploads/documents/${d.fileName}`,
+                    url: `${import.meta.env.DEV ? 'http://localhost:4000' : ''}/uploads/documents/${d.fileName}`,
                 };
             });
             setDocs(mapped);

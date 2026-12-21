@@ -149,7 +149,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
     const getImageUrl = (url?: string) => {
         if (!url) return 'https://images.unsplash.com/photo-1555597673-b21d5c935865?q=80&w=2070&auto=format&fit=crop';
         if (url.startsWith('http')) return url;
-        const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
+        const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000/api' : '/api');
         const baseUrl = API_URL.replace('/api', '');
         return `${baseUrl}${url}`;
     };

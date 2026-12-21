@@ -101,7 +101,7 @@ const StudentPortalContext = createContext<StudentPortalContextValue>({
 
 export const useStudentPortal = () => useContext(StudentPortalContext);
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace(/\/api\/?$/, '');
+const API_BASE = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000/api' : '/api')).replace(/\/api\/?$/, '');
 
 const resolveAssetUrl = (url?: string | null): string | null => {
     if (!url) return null;

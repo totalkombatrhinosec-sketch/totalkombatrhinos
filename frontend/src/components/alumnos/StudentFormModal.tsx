@@ -7,7 +7,7 @@ import Swal from 'sweetalert2';
 import type { Student } from '../../types/students.types';
 import { PremiumSelect } from '../ui/PremiumSelect';
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace(/\/api\/?$/, '');
+const API_BASE = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000/api' : '/api')).replace(/\/api\/?$/, '');
 
 const resolvePhotoUrl = (url?: string | null): string | null => {
     if (!url) return null;

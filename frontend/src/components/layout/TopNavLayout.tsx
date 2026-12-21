@@ -409,7 +409,7 @@ const TopNavShell: React.FC<TopNavLayoutProps> = ({ children }) => {
     const moreRef = useRef<HTMLDivElement>(null);
     const adminPhotoInputRef = useRef<HTMLInputElement>(null);
 
-    const apiBase = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace(/\/api\/?$/, '');
+    const apiBase = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000/api' : '/api')).replace(/\/api\/?$/, '');
     const rawAdminPhoto = (user as any)?.profileImage as string | undefined;
     const adminPhotoUrl = rawAdminPhoto
         ? (rawAdminPhoto.startsWith('http') || rawAdminPhoto.startsWith('data:')

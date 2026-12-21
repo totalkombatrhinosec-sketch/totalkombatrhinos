@@ -22,7 +22,7 @@ import { generateBeltPromotionCertificatePdf } from '../../utils/beltCertificate
 import { useAuthStore } from '../../store/auth.store';
 import type { BeltPromotion } from '../../types/taekwondo.types';
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace(/\/api\/?$/, '');
+const API_BASE = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000/api' : '/api')).replace(/\/api\/?$/, '');
 
 const StudentProgress: React.FC = () => {
     const { user } = useAuthStore();

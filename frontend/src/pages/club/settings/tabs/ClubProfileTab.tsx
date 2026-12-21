@@ -89,7 +89,7 @@ export const ClubProfileTab: React.FC = () => {
     const resolvedLogoUrl = logoUrl
         ? logoUrl.startsWith('http')
             ? logoUrl
-            : `${(import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace(/\/api\/?$/, '')}${logoUrl}`
+            : `${(import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000/api' : '/api')).replace(/\/api\/?$/, '')}${logoUrl}`
         : '';
 
     const handleSave = async (e: React.FormEvent) => {

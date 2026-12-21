@@ -9,7 +9,7 @@ import { useUrlTab } from '../../hooks/useUrlTab';
 import { eventsService, type Event, type EventParticipation } from '../../services/events.service';
 import { studentPortalService } from '../../services/studentPortal.service';
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace(/\/api\/?$/, '');
+const API_BASE = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000/api' : '/api')).replace(/\/api\/?$/, '');
 
 const StudentEvents: React.FC = () => {
     const [activeTab, setActiveTab] = useUrlTab<'proximos' | 'mis-inscripciones'>('proximos', [

@@ -1,19 +1,25 @@
 import React, { useState, useEffect } from 'react';
-import { FiSearch, FiMapPin, FiCalendar, FiUsers, FiDollarSign, FiChevronRight, FiTag, FiEdit2, FiTrash2 } from 'react-icons/fi';
+import { FiSearch, FiMapPin, FiCalendar, FiUsers, FiDollarSign, FiChevronRight, FiTag, FiEdit2, FiTrash2, FiPlus } from 'react-icons/fi';
 import { eventsService } from '../../../../services/events.service';
 import type { Event } from '../../../../services/events.service';
 import { EventDetailModal } from '../modals/EventDetailModal';
 import { CreateEventModal } from '../modals/CreateEventModal';
 import Swal from 'sweetalert2';
 import { SkeletonCardGrid } from '../../../../components/ui';
+import { PremiumSelect } from '../../../../components/ui/PremiumSelect';
+import { useAuthStore } from '../../../../store/auth.store';
 
 export const UpcomingEventsTab: React.FC = () => {
+    const { user } = useAuthStore();
     const [events, setEvents] = useState<Event[]>([]);
     const [loading, setLoading] = useState(true);
-    const [activeFilter, setActiveFilter] = useState<'Todos' | 'Torneo' | 'Seminario' | 'Campamento'>('Todos');
+    const [typeFilter, setTypeFilter] = useState<string>('Todos');
+    const [statusFilter, setStatusFilter] = useState<string>('Todos');
+    const [sortBy, setSortBy] = useState<'date_asc' | 'price_desc' | 'price_asc' | 'spots_desc'>('date_asc');
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
     const [eventToEdit, setEventToEdit] = useState<Event | null>(null);
+    const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
     useEffect(() => {
         loadEvents();
@@ -40,6 +46,27 @@ export const UpcomingEventsTab: React.FC = () => {
             console.error("Error loading events", error);
         } finally {
             if (!silent) setLoading(false);
+        }
+    };
+
+    const handleCreateEventSubmit = async (data: Partial<Event>, file?: File) => {
+        try {
+            const res = await eventsService.create({ ...data, clubId: user?.clubId || undefined });
+            if (file && res.data?.id) {
+                await eventsService.uploadImage(res.data.id, file);
+            }
+            Swal.fire({
+                title: '¡Éxito!',
+                text: 'Evento creado correctamente',
+                icon: 'success',
+                timer: 1500,
+                showConfirmButton: false
+            });
+            setIsCreateModalOpen(false);
+            await loadEvents();
+            window.dispatchEvent(new Event('events_updated'));
+        } catch (error) {
+            Swal.fire('Error', 'No se pudo crear el evento', 'error');
         }
     };
 
@@ -101,16 +128,50 @@ export const UpcomingEventsTab: React.FC = () => {
         }
     };
 
-    const filteredEvents = events.filter(e => {
-        const st = (e.status || 'Activo').toLowerCase();
-        // Solo eventos vigentes o anunciados en esta pestaña
-        if (st === 'finalizado' || st === 'cancelado') return false;
+    const normalizeText = (value?: string) =>
+        (value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-        const matchesFilter = activeFilter === 'Todos' || e.type === activeFilter;
-        const matchesSearch = e.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                              (e.location && e.location.toLowerCase().includes(searchTerm.toLowerCase()));
-        return matchesFilter && matchesSearch;
-    });
+    const availableTypes = Array.from(
+        new Set(['Torneo', 'Seminario', 'Campamento', 'Tope', ...events.map(e => e.type).filter(Boolean)])
+    );
+
+    const hasActiveFilters = searchTerm.trim() !== '' || typeFilter !== 'Todos' || statusFilter !== 'Todos' || sortBy !== 'date_asc';
+
+    const resetFilters = () => {
+        setSearchTerm('');
+        setTypeFilter('Todos');
+        setStatusFilter('Todos');
+        setSortBy('date_asc');
+    };
+
+    const filteredEvents = events
+        .filter(e => {
+            const st = (e.status || 'Activo').toLowerCase();
+            // Solo eventos vigentes o anunciados en esta pestaña
+            if (st === 'finalizado' || st === 'cancelado') return false;
+
+            const isSoldOut = e.takenSpots >= e.totalSpots && e.totalSpots > 0;
+            const matchesType = typeFilter === 'Todos' || e.type === typeFilter;
+            const matchesStatus =
+                statusFilter === 'Todos' ||
+                (statusFilter === 'Agotado' && isSoldOut && st === 'activo') ||
+                (statusFilter === 'Activo' && st === 'activo' && !isSoldOut) ||
+                (statusFilter === 'Próximamente' && (st === 'próximamente' || st === 'proximamente'));
+
+            const q = normalizeText(searchTerm.trim());
+            const matchesSearch = !q ||
+                normalizeText(e.name).includes(q) ||
+                normalizeText(e.location).includes(q) ||
+                normalizeText(e.type).includes(q);
+
+            return matchesType && matchesStatus && matchesSearch;
+        })
+        .sort((a, b) => {
+            if (sortBy === 'price_desc') return Number(b.price || 0) - Number(a.price || 0);
+            if (sortBy === 'price_asc') return Number(a.price || 0) - Number(b.price || 0);
+            if (sortBy === 'spots_desc') return Number(b.takenSpots || 0) - Number(a.takenSpots || 0);
+            return new Date(a.date).getTime() - new Date(b.date).getTime();
+        });
 
     const getStatusBadge = (event: Event) => {
         const st = (event.status || 'Activo').toLowerCase();
@@ -175,39 +236,65 @@ export const UpcomingEventsTab: React.FC = () => {
     return (
         <div className="space-y-6">
             
-            {/* Header & Actions - Only show if there are events in the system */}
-            {events.length > 0 && (
-                <div className="theme-card-luxury relative overflow-hidden p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <span className="pointer-events-none absolute top-0 left-0 h-[2.5px] w-24 bg-gradient-to-r from-[var(--theme-primary)] via-[var(--theme-gold)] to-transparent" aria-hidden="true" />
-                    <div className="flex flex-1 gap-3 max-w-xl">
-                        <div className="relative flex-1">
-                            <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                            <input 
-                                type="text" 
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                placeholder="Buscar evento por nombre o ubicación..." 
-                                className="w-full pl-10 pr-4 py-2.5 bg-gray-50/60 border border-gray-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--theme-primary)]/20 focus:border-[var(--theme-primary)] transition-all"
-                            />
-                        </div>
-                    </div>
-                    <div className="flex flex-wrap bg-gray-100/80 border border-gray-200/70 p-1 rounded-xl self-start md:self-auto">
-                        {['Todos', ...Array.from(new Set(events.map(e => e.type).filter(Boolean)))].map(filter => (
-                            <button 
-                                key={filter}
-                                onClick={() => setActiveFilter(filter as any)}
-                                className={`px-4 py-1.5 rounded-lg text-sm font-bold transition-all ${
-                                    activeFilter === filter 
-                                        ? 'bg-gradient-to-r from-[var(--theme-primary)] to-[var(--theme-primary-dark)] text-white shadow-sm' 
-                                        : 'text-gray-500 hover:text-gray-800'
-                                }`}
-                            >
-                                {filter}
-                            </button>
-                        ))}
-                    </div>
+            {/* Header & Actions */}
+            <div className="theme-card-luxury relative overflow-hidden p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+                <span className="pointer-events-none absolute top-0 left-0 h-[2.5px] w-24 bg-gradient-to-r from-[var(--theme-primary)] via-[var(--theme-gold)] to-transparent" aria-hidden="true" />
+                <div className="relative flex-1 min-w-0">
+                    <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <input 
+                        type="text" 
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        placeholder="Buscar por nombre, ubicación o tipo de evento..." 
+                        className="w-full pl-10 pr-4 py-2.5 bg-gray-50/60 border border-gray-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--theme-primary)]/20 focus:border-[var(--theme-primary)] transition-all"
+                    />
                 </div>
-            )}
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="w-full sm:w-44">
+                        <PremiumSelect
+                            value={typeFilter}
+                            onChange={(e) => setTypeFilter(e.target.value)}
+                            className="w-full bg-gray-50/60 border border-gray-200 text-gray-700 px-3.5 py-2.5 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--theme-primary)]/20"
+                        >
+                            <option value="Todos">Todos los tipos</option>
+                            {availableTypes.map(type => (
+                                <option key={type} value={type}>{type}</option>
+                            ))}
+                        </PremiumSelect>
+                    </div>
+                    <div className="w-full sm:w-44">
+                        <PremiumSelect
+                            value={statusFilter}
+                            onChange={(e) => setStatusFilter(e.target.value)}
+                            className="w-full bg-gray-50/60 border border-gray-200 text-gray-700 px-3.5 py-2.5 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--theme-primary)]/20"
+                        >
+                            <option value="Todos">Todos los estados</option>
+                            <option value="Activo">Abiertos</option>
+                            <option value="Próximamente">Próximamente</option>
+                            <option value="Agotado">Agotados</option>
+                        </PremiumSelect>
+                    </div>
+                    <div className="w-full sm:w-44">
+                        <PremiumSelect
+                            value={sortBy}
+                            onChange={(e) => setSortBy(e.target.value as any)}
+                            className="w-full bg-gray-50/60 border border-gray-200 text-gray-700 px-3.5 py-2.5 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--theme-primary)]/20"
+                        >
+                            <option value="date_asc">Más próximos</option>
+                            <option value="price_desc">Mayor precio</option>
+                            <option value="price_asc">Menor precio</option>
+                            <option value="spots_desc">Más inscritos</option>
+                        </PremiumSelect>
+                    </div>
+                    <button
+                        onClick={() => setIsCreateModalOpen(true)}
+                        className="w-full sm:w-auto justify-center bg-gradient-to-r from-[var(--theme-primary)] to-[var(--theme-primary-dark)] hover:brightness-110 text-white px-5 py-2.5 rounded-xl flex items-center gap-2 shadow-sm transition-all font-bold text-sm whitespace-nowrap"
+                    >
+                        <FiPlus className="text-lg" />
+                        <span>Crear Evento</span>
+                    </button>
+                </div>
+            </div>
 
             {/* Event Cards Grid */}
             {filteredEvents.length > 0 ? (
@@ -274,6 +361,11 @@ export const UpcomingEventsTab: React.FC = () => {
                                     <div className="border-l border-gray-200/70 pl-3.5">
                                         <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1"><FiDollarSign /> Inscripción</p>
                                         <p className="text-lg font-black text-[var(--theme-primary)] mt-0.5">${Number(event.price).toFixed(2)}</p>
+                                        {Number(event.externalCost || 0) > 0 && (
+                                            <p className="text-[10px] font-semibold text-emerald-700 mt-0.5">
+                                                Ganancia club: ${Math.max(0, Number(event.price) - Number(event.externalCost)).toFixed(2)}
+                                            </p>
+                                        )}
                                     </div>
                                 </div>
                                 
@@ -306,18 +398,27 @@ export const UpcomingEventsTab: React.FC = () => {
             ) : (
                 <div className="theme-card-luxury relative overflow-hidden p-12 flex flex-col items-center justify-center text-center">
                     <span className="pointer-events-none absolute top-0 left-0 h-[2.5px] w-28 bg-gradient-to-r from-[var(--theme-primary)] via-[var(--theme-gold)] to-transparent" aria-hidden="true" />
-                    <div className="theme-squircle-gold w-16 h-16 mb-5">
-                        <FiCalendar className="text-2xl" />
+                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-red-50 via-white to-amber-50 border border-amber-200/80 shadow-sm flex items-center justify-center mb-5 relative">
+                        <span className="absolute -inset-1 rounded-[20px] bg-gradient-to-br from-[var(--theme-primary)]/10 to-[var(--theme-gold)]/15 -z-10" aria-hidden="true" />
+                        <FiCalendar className="text-3xl text-[var(--theme-primary)]" />
                     </div>
                     <h3 className="text-xl font-bold text-gray-900 mb-2">
-                        {searchTerm ? 'No se encontraron eventos' : 'Aún no hay eventos próximos'}
+                        {hasActiveFilters ? 'No se encontraron eventos' : 'Aún no hay eventos próximos'}
                     </h3>
                     <p className="text-gray-500 max-w-sm mb-6">
-                        {searchTerm 
-                            ? `No hay resultados para "${searchTerm}". Intenta buscar con otras palabras.`
+                        {hasActiveFilters
+                            ? 'No hay eventos que coincidan con tu búsqueda o filtros actuales.'
                             : 'Actualmente no hay torneos, seminarios ni campamentos programados. ¡Crea uno nuevo para empezar!'
                         }
                     </p>
+                    {hasActiveFilters && (
+                        <button
+                            onClick={resetFilters}
+                            className="px-4 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-sm font-semibold text-gray-700 transition-colors shadow-sm"
+                        >
+                            Limpiar filtros
+                        </button>
+                    )}
                 </div>
             )}
 
@@ -337,6 +438,13 @@ export const UpcomingEventsTab: React.FC = () => {
                     setSelectedEvent(null);
                     setEventToEdit(ev);
                 }}
+            />
+
+            {/* Create Event Drawer */}
+            <CreateEventModal 
+                isOpen={isCreateModalOpen}
+                onClose={() => setIsCreateModalOpen(false)}
+                onSubmit={handleCreateEventSubmit}
             />
 
             {/* Edit Event Drawer */}

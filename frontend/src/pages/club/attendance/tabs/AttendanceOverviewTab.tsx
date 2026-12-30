@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { format } from 'date-fns';
 import { FiUserCheck, FiUsers, FiUserX, FiClock, FiActivity } from 'react-icons/fi';
 import { attendanceService } from '../../../../services/attendance.service';
 import { PremiumSelect } from '../../../../components/ui/PremiumSelect';
@@ -14,7 +15,16 @@ export const AttendanceOverviewTab: React.FC<Props> = ({ selectedDate }) => {
 
     useEffect(() => {
         setIsLoading(true);
-        attendanceService.getStats({ date: selectedDate, days })
+        const now = new Date();
+        const todayStr = format(now, 'yyyy-MM-dd');
+        const targetStr = (selectedDate || todayStr).split('T')[0];
+
+        const maybeClose = targetStr === todayStr
+            ? attendanceService.autoCloseFinished(todayStr, format(now, 'HH:mm'), 0).catch(() => null)
+            : Promise.resolve(null);
+
+        maybeClose
+            .then(() => attendanceService.getStats({ date: selectedDate, days }))
             .then(setStats)
             .catch(err => console.error('Error loading attendance stats:', err))
             .finally(() => setIsLoading(false));

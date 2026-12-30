@@ -95,16 +95,4 @@ export const analyticsService = {
             force
         );
     },
-
-    getReports: async (force = false): Promise<any> => {
-        return cachedFetch(
-            'analytics:reports',
-            async () => {
-                const { data } = await api.get('/analytics/reports');
-                return data.data;
-            },
-            30_000,
-            force
-        );
-    },
 };

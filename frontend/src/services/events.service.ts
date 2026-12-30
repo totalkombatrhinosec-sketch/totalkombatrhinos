@@ -15,6 +15,7 @@ export interface Event {
   totalSpots: number;
   takenSpots: number;
   price: number;
+  externalCost?: number;
   imageUrl: string;
 }
 
@@ -23,6 +24,9 @@ export interface EventParticipation {
   eventId: string;
   studentId: string;
   paymentStatus: string;
+  paymentId?: string | null;
+  amountPaid?: number | null;
+  clubProfit?: number | null;
   role?: string;
   category?: string;
   result?: string;
@@ -108,7 +112,7 @@ export const eventsService = {
     eventId: string, 
     studentId: string, 
     paymentStatus: string = 'pagado',
-    extra?: { role?: string; category?: string; result?: string }
+    extra?: { role?: string; category?: string; result?: string; paymentMethod?: string }
   ) => {
     return api.post<EventParticipation>(`/events/${eventId}/participations`, { 
       studentId, 
@@ -120,7 +124,7 @@ export const eventsService = {
   updateParticipation: (
     eventId: string, 
     participationId: string, 
-    data: Partial<EventParticipation>
+    data: Partial<EventParticipation> & { paymentMethod?: string }
   ) => {
     return api.patch<EventParticipation>(`/events/${eventId}/participations/${participationId}`, data);
   },

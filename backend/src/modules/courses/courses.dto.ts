@@ -21,6 +21,14 @@ export class CreateCourseDto {
     @IsBoolean()
     @IsOptional()
     isFree?: boolean;
+
+    @IsString()
+    @IsOptional()
+    videoUrl?: string;
+
+    @IsString()
+    @IsOptional()
+    thumbnailUrl?: string;
 }
 
 export class UpdateCourseDto {
@@ -44,6 +52,14 @@ export class UpdateCourseDto {
     @IsBoolean()
     @IsOptional()
     isFree?: boolean;
+
+    @IsString()
+    @IsOptional()
+    videoUrl?: string;
+
+    @IsString()
+    @IsOptional()
+    thumbnailUrl?: string;
 
     @IsBoolean()
     @IsOptional()

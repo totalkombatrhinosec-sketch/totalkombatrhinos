@@ -350,6 +350,7 @@ function sanitizeUser(user: User) {
         role: user.role,
         clubId: user.clubId,
         clubName: user.club?.name || null,
+        profileImage: user.profileImage || null,
         isVerified: user.isVerified,
         createdAt: user.createdAt,
     };

@@ -18,6 +18,7 @@ export const attendanceService = {
         endDate?: string;
         status?: string;
         search?: string;
+        classGroupId?: string;
         page?: number;
         limit?: number;
     }): Promise<{ data: Attendance[]; pagination: any }> => {
@@ -35,21 +36,46 @@ export const attendanceService = {
     registerBatch: async (
         date: string,
         studentIds: string[],
-        status: AttendanceStatus = AttendanceStatus.PRESENT
+        status: AttendanceStatus = AttendanceStatus.PRESENT,
+        classGroupId?: string
     ): Promise<any> => {
-        const { data } = await api.post('/attendance/batch', { date, studentIds, status });
+        const { data } = await api.post('/attendance/batch', {
+            date,
+            studentIds,
+            status,
+            ...(classGroupId ? { classGroupId } : {}),
+        });
         return data;
     },
 
     // Registrar asistencia individual
-    register: async (studentId: string, date: string, status: AttendanceStatus): Promise<Attendance> => {
-        const { data } = await api.post('/attendance', { studentId, date, status });
+    register: async (studentId: string, date: string, status: AttendanceStatus, classGroupId?: string): Promise<Attendance> => {
+        const { data } = await api.post('/attendance', {
+            studentId,
+            date,
+            status,
+            ...(classGroupId ? { classGroupId } : {}),
+        });
         return data.data;
     },
 
     // Actualizar estado de asistencia
     updateStatus: async (id: string, status: AttendanceStatus): Promise<Attendance> => {
         const { data } = await api.patch(`/attendance/${id}`, { status });
+        return data.data;
+    },
+
+    // Cierre automático idempotente de clases finalizadas (marca ausentes a quienes no timbraron)
+    autoCloseFinished: async (
+        date: string,
+        currentTime: string,
+        toleranceMinutes: number = 0
+    ): Promise<{ closedClasses: number; createdAbsences: number; closedClassIds: string[] }> => {
+        const { data } = await api.post('/attendance/auto-close', {
+            date,
+            currentTime,
+            toleranceMinutes,
+        });
         return data.data;
     },
 

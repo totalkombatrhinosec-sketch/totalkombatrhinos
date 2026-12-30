@@ -4,6 +4,7 @@ import { verifyToken, requireRole } from '../../middlewares/auth.middleware';
 import { validateBody } from '../../middlewares/validate.middleware';
 import { AddPointsDto } from './points.dto';
 import { UserRole } from '../../entities/user.entity';
+import { TAEKWONDO_WRITE_ROLES, CLUB_STAFF_ROLES } from '../../config/roles.config';
 
 const router = Router();
 const controller = new PointsController();
@@ -11,7 +12,7 @@ const controller = new PointsController();
 router.post(
     '/add',
     verifyToken,
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(TAEKWONDO_WRITE_ROLES),
     validateBody(AddPointsDto),
     controller.addPoints
 );
@@ -19,7 +20,7 @@ router.post(
 router.get(
     '/history/:studentId',
     verifyToken,
-    requireRole([UserRole.CLUB_OWNER, UserRole.STUDENT_PARENT]),
+    requireRole([...CLUB_STAFF_ROLES, UserRole.STUDENT_PARENT]),
     controller.getHistory
 );
 

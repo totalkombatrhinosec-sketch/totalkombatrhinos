@@ -163,10 +163,28 @@ export class StudentsService {
     }
 
     async findByCustomId(customId: string, clubId: string): Promise<Student> {
-        const student = await this.studentRepo.findOne({
-            where: { customId, clubId },
-            relations: ['user']
-        });
+        const clean = (customId || '').trim();
+        if (!clean) throw new AppError('Student not found', 404);
+
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clean);
+
+        let student: Student | null = null;
+        if (isUuid) {
+            student = await this.studentRepo.findOne({
+                where: [
+                    { id: clean, clubId },
+                    { customId: clean, clubId },
+                ],
+                relations: ['user'],
+            });
+        } else {
+            student = await this.studentRepo.createQueryBuilder('student')
+                .leftJoinAndSelect('student.user', 'user')
+                .where('student.clubId = :clubId', { clubId })
+                .andWhere('LOWER(CAST(student.customId AS VARCHAR)) = LOWER(:clean)', { clean })
+                .getOne();
+        }
+
         if (!student) throw new AppError('Student not found', 404);
         return student;
     }

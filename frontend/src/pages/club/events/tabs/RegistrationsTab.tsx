@@ -27,7 +27,7 @@ export const RegistrationsTab: React.FC = () => {
         fetchRegistrations();
     }, [fetchRegistrations]);
 
-    const eventNames = ['Todos los Eventos', ...Array.from(new Set(registrations.map(r => r.event?.title).filter(Boolean)))];
+    const eventNames = ['Todos los Eventos', ...Array.from(new Set(registrations.map(r => r.event?.name || r.event?.title).filter(Boolean)))];
 
     const filtered = registrations.filter(reg => {
         const studentName = reg.student?.user ? `${reg.student.user.firstName} ${reg.student.user.lastName}` : '';
@@ -35,13 +35,30 @@ export const RegistrationsTab: React.FC = () => {
         const matchSearch = !search ||
             studentName.toLowerCase().includes(search.toLowerCase()) ||
             cat.toLowerCase().includes(search.toLowerCase());
-        const matchEvent = activeEventFilter === 'Todos los Eventos' || reg.event?.title === activeEventFilter;
+        const eventLabel = reg.event?.name || reg.event?.title;
+        const matchEvent = activeEventFilter === 'Todos los Eventos' || eventLabel === activeEventFilter;
         return matchSearch && matchEvent;
     });
 
     const handleMarkPaid = async (reg: any) => {
+        const { value: method } = await Swal.fire({
+            title: 'Registrar Pago del Evento',
+            input: 'select',
+            inputOptions: {
+                CASH: 'Efectivo',
+                TRANSFER: 'Transferencia',
+                CARD: 'Tarjeta',
+            },
+            inputValue: 'CASH',
+            showCancelButton: true,
+            confirmButtonText: 'Confirmar Pago',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: '#e11d2a',
+        });
+        if (!method) return;
         try {
-            await eventsService.updateParticipation(reg.eventId, reg.id, { paymentStatus: 'Pagado' });
+            await eventsService.updateParticipation(reg.eventId, reg.id, { paymentStatus: 'pagado', paymentMethod: method });
+            Swal.fire({ icon: 'success', title: 'Pago registrado en Finanzas', timer: 1400, showConfirmButton: false });
             fetchRegistrations();
         } catch {
             Swal.fire('Error', 'No se pudo actualizar el pago', 'error');
@@ -141,7 +158,7 @@ export const RegistrationsTab: React.FC = () => {
                                     const name = reg.student?.user
                                         ? `${reg.student.user.firstName} ${reg.student.user.lastName}`
                                         : 'Alumno';
-                                    const isPaid = reg.paymentStatus === 'Pagado';
+                                    const isPaid = (reg.paymentStatus || '').toLowerCase() === 'pagado';
                                     const initials = name
                                         .split(' ')
                                         .slice(0, 2)
@@ -161,10 +178,10 @@ export const RegistrationsTab: React.FC = () => {
                                                     </div>
                                                 </div>
                                             </td>
-                                            <td className="py-4 px-6 font-semibold text-gray-800">{reg.event?.title || 'Evento'}</td>
+                                            <td className="py-4 px-6 font-semibold text-gray-800">{reg.event?.name || reg.event?.title || 'Evento'}</td>
                                             <td className="py-4 px-6 text-gray-600">{reg.category || reg.role || 'General'}</td>
                                             <td className="py-4 px-6 text-center">
-                                                <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold ${
+                                                <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold capitalize ${
                                                     isPaid ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'
                                                 }`}>
                                                     {isPaid ? <FiCheck /> : <FiClock />} {reg.paymentStatus || 'Pendiente'}

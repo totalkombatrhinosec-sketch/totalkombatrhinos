@@ -49,13 +49,37 @@ export const settingsService = {
         firstName: string;
         lastName: string;
         password: string;
+        role: string;
+        currentPassword: string;
     }): Promise<any> => {
         const { data } = await api.post('/users/staff', payload);
         return data.data;
     },
 
-    removeStaff: async (id: string): Promise<void> => {
-        await api.delete(`/users/staff/${id}`);
+    updateStaff: async (id: string, payload: {
+        email?: string;
+        firstName?: string;
+        lastName?: string;
+        password?: string;
+        role?: string;
+        isVerified?: boolean;
+        currentPassword?: string;
+    }): Promise<any> => {
+        const { data } = await api.patch(`/users/staff/${id}`, payload);
+        return data.data;
+    },
+
+    removeStaff: async (id: string, currentPassword: string): Promise<void> => {
+        await api.delete(`/users/staff/${id}`, { data: { currentPassword } });
+    },
+
+    uploadStaffPhoto: async (id: string, file: File): Promise<string> => {
+        const formData = new FormData();
+        formData.append('photo', file);
+        const { data } = await api.post(`/users/staff/${id}/photo`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        return data.data.profileImage;
     },
 
     getSubscription: async (): Promise<any> => {

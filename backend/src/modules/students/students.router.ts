@@ -3,6 +3,13 @@ import { Router } from 'express';
 import { StudentsController } from './students.controller';
 import { verifyToken, requireRole } from '../../middlewares/auth.middleware';
 import { UserRole } from '../../entities/user.entity';
+import {
+    CLUB_STAFF_ROLES,
+    STUDENTS_READ_ROLES,
+    STUDENTS_WRITE_ROLES,
+    TAEKWONDO_WRITE_ROLES,
+    EXPENSES_ROLES,
+} from '../../config/roles.config';
 import { upload } from '../../middlewares/upload.middleware';
 import { avatarMemoryUpload } from '../../utils/avatar.util';
 
@@ -13,31 +20,31 @@ router.use(verifyToken);
 
 router.post(
     '/',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(STUDENTS_WRITE_ROLES),
     controller.create
 );
 
 router.post(
     '/import',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(EXPENSES_ROLES),
     controller.importBulk
 );
 
 router.get(
     '/',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(STUDENTS_READ_ROLES),
     controller.getAll
 );
 
 router.get(
     '/summary',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(STUDENTS_READ_ROLES),
     controller.getSummary
 );
 
 router.get(
     '/custom-id/:customId',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(STUDENTS_READ_ROLES),
     controller.getByCustomId
 );
 
@@ -75,111 +82,109 @@ router.post(
 
 router.post(
     '/:id/photo',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(STUDENTS_WRITE_ROLES),
     avatarMemoryUpload.single('photo'),
     controller.uploadPhoto
 );
 
 router.get(
     '/:id',
-    // Allowed for ALL, but filtering in service/controller ensures you only see what you should.
-    // Ideally user checking own profile is different, but for now OWNER manages students.
-    requireRole([UserRole.CLUB_OWNER, UserRole.STUDENT_PARENT]),
+    requireRole([...STUDENTS_READ_ROLES, UserRole.STUDENT_PARENT]),
     controller.getById
 );
 
 router.patch(
     '/:id',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(STUDENTS_WRITE_ROLES),
     controller.update
 );
 
 router.patch(
     '/:id/belt',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(TAEKWONDO_WRITE_ROLES),
     controller.changeBelt
 );
 
 router.patch(
     '/:id/status',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(EXPENSES_ROLES),
     controller.changeStatus
 );
 
 router.patch(
     '/:id/credentials',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(EXPENSES_ROLES),
     controller.updateCredentials
 );
 
 // Eliminar un alumno (requiere contraseña)
 router.delete(
     '/:id',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(EXPENSES_ROLES),
     controller.delete
 );
 
 // Documentos
 router.get(
     '/:id/documents',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(STUDENTS_READ_ROLES),
     controller.getDocuments
 );
 
 router.post(
     '/:id/documents',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(STUDENTS_WRITE_ROLES),
     upload.single('file'),
     controller.uploadDocument
 );
 
 router.delete(
     '/:id/documents/:docId',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(EXPENSES_ROLES),
     controller.deleteDocument
 );
 
 // Clases
 router.get(
     '/:id/classes',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(STUDENTS_READ_ROLES),
     controller.getClasses
 );
 
 router.post(
     '/:id/classes',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(CLUB_STAFF_ROLES),
     controller.assignClass
 );
 
 router.delete(
     '/:id/classes/:classId',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(EXPENSES_ROLES),
     controller.removeClass
 );
 
 // Notas y Observaciones
 router.get(
     '/:id/notes',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(STUDENTS_READ_ROLES),
     controller.getNotes
 );
 
 router.post(
     '/:id/notes',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(CLUB_STAFF_ROLES),
     controller.createNote
 );
 
 router.patch(
     '/:id/notes/:noteId',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(CLUB_STAFF_ROLES),
     controller.updateNote
 );
 
 router.delete(
     '/:id/notes/:noteId',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(EXPENSES_ROLES),
     controller.deleteNote
 );
 

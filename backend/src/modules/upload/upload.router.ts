@@ -3,7 +3,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { UploadController } from './upload.controller';
 import { verifyToken, requireRole } from '../../middlewares/auth.middleware';
-import { UserRole } from '../../entities/user.entity';
+import { CLUB_STAFF_ROLES } from '../../config/roles.config';
 
 const router = Router();
 const controller = new UploadController();
@@ -17,7 +17,7 @@ router.use(verifyToken);
 // Single file upload
 router.post(
     '/',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(CLUB_STAFF_ROLES),
     upload.single('file'),
     controller.upload
 );

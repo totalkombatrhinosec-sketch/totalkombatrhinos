@@ -282,8 +282,9 @@ export const PastEventsTab: React.FC = () => {
                         
                         {events.length === 0 && (
                             <div className="p-16 flex flex-col items-center text-center text-gray-400">
-                                <div className="theme-squircle-gold w-14 h-14 mb-4">
-                                    <FiCalendar className="text-2xl" />
+                                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-red-50 via-white to-amber-50 border border-amber-200/80 shadow-sm flex items-center justify-center mb-4 relative">
+                                    <span className="absolute -inset-1 rounded-[20px] bg-gradient-to-br from-[var(--theme-primary)]/10 to-[var(--theme-gold)]/15 -z-10" aria-hidden="true" />
+                                    <FiCalendar className="text-3xl text-[var(--theme-primary)]" />
                                 </div>
                                 <p className="font-bold text-gray-800">No hay eventos en el historial</p>
                                 <p className="text-xs text-gray-400 mt-1 max-w-sm">Los eventos con estado "Finalizado" o "Cancelado" aparecerán aquí automáticamente.</p>

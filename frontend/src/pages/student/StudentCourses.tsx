@@ -9,10 +9,14 @@ import { useUrlTab } from '../../hooks/useUrlTab';
 import { Course } from '../../types/courses.types';
 import { coursesService } from '../../services/courses.service';
 import { studentPortalService } from '../../services/studentPortal.service';
+import { useAuthStore } from '../../store/auth.store';
+import api from '../../services/api';
+import { ProtectedVideoPlayer } from '../../components/courses/ProtectedVideoPlayer';
 import { CourseCard } from '../../components/courses/CourseCard';
 import '../../components/courses/CourseCard.css';
 
 const StudentCourses: React.FC = () => {
+    const { user } = useAuthStore();
     const [activeTab, setActiveTab] = useUrlTab<'cursos' | 'certificados'>('cursos', ['cursos', 'certificados']);
     const [courses, setCourses] = useState<Course[]>([]);
     const [enrollments, setEnrollments] = useState<any[]>([]);
@@ -20,6 +24,24 @@ const StudentCourses: React.FC = () => {
     const [isLoading, setIsLoading] = useState(true);
     const [submittingId, setSubmittingId] = useState<string | null>(null);
     const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
+    const [protectedVideoUrl, setProtectedVideoUrl] = useState<string | null>(null);
+    const [isLoadingVideo, setIsLoadingVideo] = useState(false);
+
+    const openCourseDetail = async (course: Course) => {
+        setSelectedCourse(course);
+        setProtectedVideoUrl(null);
+        const enrolled = enrollments.some((e) => e.courseId === course.id);
+        if (!enrolled) return;
+        setIsLoadingVideo(true);
+        try {
+            const { data } = await api.get(`/courses/${course.id}`);
+            setProtectedVideoUrl(data?.data?.videoUrl || null);
+        } catch {
+            setProtectedVideoUrl(null);
+        } finally {
+            setIsLoadingVideo(false);
+        }
+    };
 
     const fetchData = useCallback(async () => {
         setIsLoading(true);
@@ -49,7 +71,7 @@ const StudentCourses: React.FC = () => {
     const handleEnrollOrBuy = async (course: Course) => {
         const existing = getEnrollmentForCourse(course.id);
         if (existing) {
-            setSelectedCourse(course);
+            openCourseDetail(course);
             return;
         }
 
@@ -187,8 +209,14 @@ const StudentCourses: React.FC = () => {
                 )}
 
                 {selectedCourse && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                        <div className="bg-white text-gray-900 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl relative">
+                    <div
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+                        onClick={() => setSelectedCourse(null)}
+                    >
+                        <div
+                            className="bg-white text-gray-900 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl relative"
+                            onClick={(e) => e.stopPropagation()}
+                        >
                             <button
                                 type="button"
                                 onClick={() => setSelectedCourse(null)}
@@ -210,6 +238,23 @@ const StudentCourses: React.FC = () => {
                                     </p>
                                 </div>
                             </div>
+
+                            {selectedEnrollment && (
+                                <div className="mb-4 rounded-xl overflow-hidden border border-gray-200 bg-black">
+                                    {isLoadingVideo ? (
+                                        <div className="aspect-video flex items-center justify-center text-xs text-gray-300">
+                                            Cargando contenido protegido...
+                                        </div>
+                                    ) : protectedVideoUrl ? (
+                                        <ProtectedVideoPlayer
+                                            videoUrl={protectedVideoUrl}
+                                            title={selectedCourse.title}
+                                            watermarkText={`${user?.firstName || ''} ${user?.lastName || ''} • ${user?.email || ''}`.trim()}
+                                            allowExternalFallback={false}
+                                        />
+                                    ) : null}
+                                </div>
+                            )}
 
                             <p className="text-sm text-gray-600 leading-relaxed mb-6">
                                 {selectedCourse.description || 'Sin descripción adicional.'}

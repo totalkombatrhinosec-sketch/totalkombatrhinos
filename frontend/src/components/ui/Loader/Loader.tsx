@@ -69,7 +69,13 @@ export const Loader: React.FC<LoaderProps> = ({
 }) => {
     const clubDetails = useClubStore((s) => s.clubDetails);
     const clubName = (clubDetails?.name || 'TAEKWONDO').trim();
-    const logoUrl = clubDetails?.logoUrl;
+    const rawLogoUrl = clubDetails?.logoUrl as string | undefined;
+    const apiBase = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000/api' : '/api')).replace(/\/api\/?$/, '');
+    const logoUrl = rawLogoUrl
+        ? rawLogoUrl.startsWith('http') || rawLogoUrl.startsWith('data:')
+            ? rawLogoUrl
+            : `${apiBase}${rawLogoUrl.startsWith('/') ? '' : '/'}${rawLogoUrl}`
+        : undefined;
     const isHero = fullScreen || size === 'lg';
 
     return (

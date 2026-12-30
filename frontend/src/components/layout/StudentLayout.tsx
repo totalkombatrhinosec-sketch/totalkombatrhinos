@@ -27,6 +27,7 @@ import { StudentQRCodeModal } from '../alumnos/StudentQRCodeModal';
 import { Loader } from '../ui/Loader/Loader';
 import {
     NavIconGradients,
+    ClubBrandIdentity,
     KoryoCrestLogo,
     HudNavChassis,
     DashboardIcon,
@@ -236,32 +237,11 @@ const StudentShell: React.FC<StudentLayoutProps> = ({ children }) => {
 
                         {/* Left Brand Crest & Typography */}
                         <Link to="/student/dashboard" className="relative z-10 flex items-center gap-2.5 pr-2 shrink-0 group">
-                            {clubLogoUrl ? (
-                                <img
-                                    src={clubLogoUrl}
-                                    alt={clubLabel}
-                                    className="w-11 h-11 rounded-xl object-cover shrink-0 border border-[#fbd36a]/50 bg-black/40 shadow-[0_0_12px_rgba(245,196,81,0.35)]"
-                                />
-                            ) : (
-                                <KoryoCrestLogo />
-                            )}
-                            <div className="flex flex-col min-w-0">
-                                <h1
-                                    title={clubLabel}
-                                    className="text-[16px] xl:text-[18px] font-black italic tracking-[0.05em] leading-none bg-gradient-to-b from-white via-gray-100 to-gray-300 bg-clip-text text-transparent drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] max-w-[165px] xl:max-w-[210px] truncate"
-                                >
-                                    {clubLabel}
-                                </h1>
-                                <p className="text-[8.5px] font-bold tracking-[0.22em] text-gray-200 uppercase mt-1 leading-none">
-                                    PORTAL DEL ALUMNO
-                                </p>
-                                <div className="flex items-center gap-1 mt-1.5">
-                                    <span className="h-[3px] w-20 bg-gradient-to-r from-[#b91c1c] to-[var(--theme-primary-bright)] rounded-sm shadow-[0_0_8px_var(--theme-primary-glow)]" />
-                                    <span className="text-[8px] font-black italic tracking-tighter text-[var(--theme-primary-bright)] leading-none">
-                                        ////
-                                    </span>
-                                </div>
-                            </div>
+                            <ClubBrandIdentity
+                                name={club?.name || user?.clubName}
+                                logoUrl={clubLogoUrl}
+                                defaultSubtitle="PORTAL DEL ALUMNO"
+                            />
 
                             {/* Glowing Red Chevron Divider */}
                             <svg

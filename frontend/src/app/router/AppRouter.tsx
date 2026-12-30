@@ -6,6 +6,8 @@ import { ProtectedClub } from './ProtectedClub';
 import { ProtectedStudent } from './ProtectedStudent';
 import { PublicRoute } from './PublicRoute';
 import { UserRole } from '../../types/auth.types';
+import { CLUB_STAFF_ROLES, canAccessModule, type ClubModule } from '../../config/permissions';
+import { useAuthStore } from '../../store/auth.store';
 import { TopNavLayout } from '../../components/layout/TopNavLayout';
 import { StudentLayout } from '../../components/layout/StudentLayout';
 import { Loader } from '../../components/ui';
@@ -23,7 +25,6 @@ const StudentProfile = lazy(() => import('../../pages/club/StudentProfile'));
 const PaymentsDashboard = lazy(() => import('../../pages/club/payments/PaymentsDashboard'));
 const EventsDashboard = lazy(() => import('../../pages/club/events/EventsDashboard'));
 const CommunicationDashboard = lazy(() => import('../../pages/club/communication/CommunicationDashboard'));
-const ReportsDashboard = lazy(() => import('../../pages/club/reports/ReportsDashboard'));
 const ClubRanking = lazy(() => import('../../pages/club/ClubRanking'));
 const EcommerceDashboard = lazy(() => import('../../pages/club/ecommerce/EcommerceDashboard'));
 const AcademyDashboard = lazy(() => import('../../pages/club/academy/AcademyDashboard'));
@@ -77,13 +78,21 @@ const UnauthorizedPage = () => (
     </div>
 );
 
+const RequireModule: React.FC<{ module: ClubModule; children: React.ReactNode }> = ({ module, children }) => {
+    const user = useAuthStore((s) => s.user);
+    if (!canAccessModule(user?.role, module)) {
+        return <Navigate to="/unauthorized" replace />;
+    }
+    return <>{children}</>;
+};
+
 export const AppRouter: React.FC = () => {
     return (
         <BrowserRouter>
             <Suspense fallback={<Loader fullScreen size="lg" text="Cargando módulo..." />}>
                 <Routes>
                 {/* Public Routes (redirect if authenticated in matching role) */}
-                <Route element={<PublicRoute redirectIfRole={UserRole.CLUB_OWNER} portal="club" />}>
+                <Route element={<PublicRoute redirectIfRoles={CLUB_STAFF_ROLES} portal="club" />}>
                     <Route path="/club/login" element={<ClubLoginPage />} />
                 </Route>
                 <Route element={<PublicRoute redirectIfRole={UserRole.STUDENT_PARENT} portal="student" />}>
@@ -113,26 +122,25 @@ export const AppRouter: React.FC = () => {
                     </Route>
                 </Route>
 
-                {/* Protected Routes - Club Admin */}
+                {/* Protected Routes - Club Staff */}
                 <Route element={<ProtectedClub />}>
                     <Route element={<TopNavLayout />}>
-                        <Route path="/club/dashboard" element={<ClubDashboard />} />
-                        <Route path="/club/students" element={<ClubStudents />} />
-                        <Route path="/club/students/:id" element={<StudentProfile />} />
-                        <Route path="/club/payments" element={<PaymentsDashboard />} />
-                        <Route path="/club/events" element={<EventsDashboard />} />
-                        <Route path="/club/communication" element={<CommunicationDashboard />} />
-                        <Route path="/club/reports" element={<ReportsDashboard />} />
-                        <Route path="/club/ranking" element={<ClubRanking />} />
-                        <Route path="/club/ecommerce" element={<EcommerceDashboard />} />
-                        <Route path="/club/academy" element={<AcademyDashboard />} />
-                        <Route path="/club/settings" element={<SettingsDashboard />} />
-                        <Route path="/club/courses" element={<ClassesDashboard />} />
-                        <Route path="/club/courses/:id" element={<ClassDetailDashboard />} />
-                        <Route path="/club/groups/:id" element={<GroupDetailDashboard />} />
-                        <Route path="/club/attendance" element={<AttendanceDashboard />} />
-                        <Route path="/club/taekwondo" element={<TaekwondoDashboard />} />
-                        <Route path="/club/taekwondo/exams/:id" element={<ExamDetailDashboard />} />
+                        <Route path="/club/dashboard" element={<RequireModule module="dashboard"><ClubDashboard /></RequireModule>} />
+                        <Route path="/club/students" element={<RequireModule module="students"><ClubStudents /></RequireModule>} />
+                        <Route path="/club/students/:id" element={<RequireModule module="students"><StudentProfile /></RequireModule>} />
+                        <Route path="/club/payments" element={<RequireModule module="payments"><PaymentsDashboard /></RequireModule>} />
+                        <Route path="/club/events" element={<RequireModule module="events"><EventsDashboard /></RequireModule>} />
+                        <Route path="/club/communication" element={<RequireModule module="communication"><CommunicationDashboard /></RequireModule>} />
+                        <Route path="/club/ranking" element={<RequireModule module="taekwondo"><ClubRanking /></RequireModule>} />
+                        <Route path="/club/ecommerce" element={<RequireModule module="ecommerce"><EcommerceDashboard /></RequireModule>} />
+                        <Route path="/club/academy" element={<RequireModule module="academy"><AcademyDashboard /></RequireModule>} />
+                        <Route path="/club/settings" element={<RequireModule module="settings"><SettingsDashboard /></RequireModule>} />
+                        <Route path="/club/courses" element={<RequireModule module="classes"><ClassesDashboard /></RequireModule>} />
+                        <Route path="/club/courses/:id" element={<RequireModule module="classes"><ClassDetailDashboard /></RequireModule>} />
+                        <Route path="/club/groups/:id" element={<RequireModule module="classes"><GroupDetailDashboard /></RequireModule>} />
+                        <Route path="/club/attendance" element={<RequireModule module="attendance"><AttendanceDashboard /></RequireModule>} />
+                        <Route path="/club/taekwondo" element={<RequireModule module="taekwondo"><TaekwondoDashboard /></RequireModule>} />
+                        <Route path="/club/taekwondo/exams/:id" element={<RequireModule module="taekwondo"><ExamDetailDashboard /></RequireModule>} />
                     </Route>
                 </Route>
 

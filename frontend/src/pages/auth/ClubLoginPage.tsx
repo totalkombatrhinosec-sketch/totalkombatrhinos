@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { HiOutlineMail } from 'react-icons/hi';
+import { FiUsers, FiMail, FiLock, FiEye, FiEyeOff, FiLogIn, FiKey } from 'react-icons/fi';
+import { FaGraduationCap } from 'react-icons/fa';
 import { useAuthStore } from '../../store/auth.store';
 import { UserRole } from '../../types/auth.types';
-import { Button, Input, PasswordInput, FormError } from '../../components/ui';
+import { FormError } from '../../components/ui';
 import { AuthLayout } from './components/AuthLayout';
 
 export const ClubLoginPage: React.FC = () => {
@@ -12,6 +13,7 @@ export const ClubLoginPage: React.FC = () => {
 
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
     const [formError, setFormError] = useState('');
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -36,51 +38,80 @@ export const ClubLoginPage: React.FC = () => {
 
     return (
         <AuthLayout
-            title="Acceso Club Owner"
-            subtitle="Panel de gestión para dueños de clubes de Taekwondo"
-            accentColor="#6c5ce7"
+            title="Acceso Administrativo"
+            subtitle="Panel de gestión para dueños y administradores del club"
+            portalSubtitle="TAEKWONDO CLUB"
+            headerIcon={<FiUsers />}
         >
             <form onSubmit={handleSubmit} className="auth-form" id="club-login-form">
-                <div className="auth-form__role-badge">🏢 Club Owner</div>
+                <div>
+                    <label htmlFor="club-login-email" className="auth-layout__hud-label">
+                        <FiMail className="text-gray-300" />
+                        <span>Correo del Club</span>
+                    </label>
+                    <div className="auth-layout__hud-input-wrap">
+                        <span className="auth-layout__hud-input-icon"><FiMail /></span>
+                        <input
+                            id="club-login-email"
+                            type="email"
+                            placeholder="correo@tuclub.com"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            autoComplete="email"
+                            className="auth-layout__hud-input"
+                        />
+                    </div>
+                </div>
 
-                <Input
-                    label="Email del Club"
-                    type="email"
-                    placeholder="club@email.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    leftIcon={<HiOutlineMail />}
-                    autoComplete="email"
-                    id="club-login-email"
-                />
-
-                <PasswordInput
-                    label="Contraseña"
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete="current-password"
-                    id="club-login-password"
-                />
+                <div>
+                    <label htmlFor="club-login-password" className="auth-layout__hud-label">
+                        <FiLock className="text-gray-300" />
+                        <span>Contraseña</span>
+                    </label>
+                    <div className="auth-layout__hud-input-wrap">
+                        <span className="auth-layout__hud-input-icon"><FiLock /></span>
+                        <input
+                            id="club-login-password"
+                            type={showPassword ? 'text' : 'password'}
+                            placeholder="Ingresa tu contraseña"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            autoComplete="current-password"
+                            className="auth-layout__hud-input"
+                        />
+                        <button
+                            type="button"
+                            onClick={() => setShowPassword((prev) => !prev)}
+                            className="auth-layout__hud-eye"
+                            tabIndex={-1}
+                            aria-label="Mostrar u ocultar contraseña"
+                        >
+                            {showPassword ? <FiEyeOff /> : <FiEye />}
+                        </button>
+                    </div>
+                </div>
 
                 <FormError message={formError} />
 
-                <Button
+                <button
                     type="submit"
-                    fullWidth
-                    isLoading={isLoading}
-                    size="lg"
+                    disabled={isLoading}
                     id="club-login-submit"
+                    className="auth-layout__hud-submit"
                 >
-                    Acceder al Club
-                </Button>
+                    <FiLogIn className="text-lg" />
+                    <span>{isLoading ? 'Accediendo...' : 'Acceder al Club'}</span>
+                </button>
 
-                <div className="auth-form__links">
-                    <Link to="/forgot-password" className="auth-form__link">
-                        ¿Olvidaste tu contraseña?
+                <div className="auth-layout__hud-links">
+                    <Link to="/forgot-password" className="auth-layout__hud-link">
+                        <FiKey className="auth-layout__hud-link-icon" />
+                        <span>¿Olvidaste tu contraseña?</span>
                     </Link>
-                    <Link to="/student/login" className="auth-form__link">
-                        ¿Eres alumno? Portal del Alumno →
+                    <span className="auth-layout__hud-divider">|</span>
+                    <Link to="/student/login" className="auth-layout__hud-link">
+                        <FaGraduationCap className="auth-layout__hud-link-icon" />
+                        <span>Portal del Alumno</span>
                     </Link>
                 </div>
             </form>

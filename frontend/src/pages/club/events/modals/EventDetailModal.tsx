@@ -39,6 +39,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
     const [studentsList, setStudentsList] = useState<Student[]>([]);
     const [selectedStudentId, setSelectedStudentId] = useState('');
     const [paymentStatus, setPaymentStatus] = useState('pagado');
+    const [paymentMethod, setPaymentMethod] = useState('CASH');
     const [savingParticipation, setSavingParticipation] = useState(false);
     const [studentQuery, setStudentQuery] = useState('');
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -89,7 +90,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
         if (!event || !selectedStudentId) return;
         try {
             setSavingParticipation(true);
-            await eventsService.addParticipation(event.id, selectedStudentId, paymentStatus);
+            await eventsService.addParticipation(event.id, selectedStudentId, paymentStatus, { paymentMethod });
             Swal.fire({
                 title: '¡Inscrito!',
                 text: 'El alumno ha sido inscrito con éxito.',
@@ -556,6 +557,21 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                                                 <option value="pendiente">Pendiente</option>
                                             </PremiumSelect>
                                         </div>
+
+                                        {paymentStatus === 'pagado' && Number(event.price || 0) > 0 && (
+                                            <div>
+                                                <label className="block text-xs font-bold text-gray-700 mb-1">Método de Pago</label>
+                                                <PremiumSelect
+                                                    value={paymentMethod}
+                                                    onChange={(e) => setPaymentMethod(e.target.value)}
+                                                    className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--theme-primary)]/30 shadow-sm"
+                                                >
+                                                    <option value="CASH">Efectivo</option>
+                                                    <option value="TRANSFER">Transferencia</option>
+                                                    <option value="CARD">Tarjeta</option>
+                                                </PremiumSelect>
+                                            </div>
+                                        )}
                                     </div>
 
                                     <div className="flex justify-end gap-2 pt-1">
@@ -575,6 +591,34 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                                     </div>
                                 </div>
                             )}
+
+                            {/* Financial Summary for this Event */}
+                            {(() => {
+                                const paidList = participations.filter(p => (p.paymentStatus || '').toLowerCase() === 'pagado');
+                                const unitPrice = Number(event.price || 0);
+                                const unitExternal = Math.min(Number(event.externalCost || 0), unitPrice);
+                                const totalCollected = paidList.reduce((sum, p) => sum + Number(p.amountPaid ?? unitPrice), 0);
+                                const totalProfit = paidList.reduce((sum, p) => sum + Number(p.clubProfit ?? Math.max(0, unitPrice - unitExternal)), 0);
+                                const totalPassThrough = Math.max(0, totalCollected - totalProfit);
+
+                                if (unitPrice <= 0 && totalCollected <= 0) return null;
+                                return (
+                                    <div className="grid grid-cols-3 gap-2.5 bg-gradient-to-r from-gray-50 via-white to-amber-50/40 border border-gray-200/80 rounded-2xl p-3">
+                                        <div>
+                                            <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Recaudado</p>
+                                            <p className="text-sm font-black text-gray-900 mt-0.5">${totalCollected.toFixed(2)}</p>
+                                        </div>
+                                        <div className="border-l border-gray-200/70 pl-2.5">
+                                            <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Asociación</p>
+                                            <p className="text-sm font-black text-amber-700 mt-0.5">${totalPassThrough.toFixed(2)}</p>
+                                        </div>
+                                        <div className="border-l border-gray-200/70 pl-2.5">
+                                            <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Ganancia Club</p>
+                                            <p className="text-sm font-black text-[var(--theme-primary)] mt-0.5">${totalProfit.toFixed(2)}</p>
+                                        </div>
+                                    </div>
+                                );
+                            })()}
 
                             {/* Participations List */}
                             {loadingParticipations ? (

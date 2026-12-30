@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useRef } from 'r
 import { useUiStore } from '../../store/ui.store';
 import { useAuthStore } from '../../store/auth.store';
 import { useClubStore } from '../../store/club.store';
+import { canAccessModule, getRoleLabel, type ClubModule } from '../../config/permissions';
 import { notificationsService, type NotificationItem } from '../../services/notifications.service';
 import api from '../../services/api';
 import { Loader } from '../ui/Loader/Loader';
@@ -191,6 +192,92 @@ export const BellIcon: React.FC = () => (
     </svg>
 );
 
+export const splitClubBrandName = (rawName: string): { primary: string; secondary: string | null } => {
+    const clean = rawName.trim().replace(/\s+/g, ' ');
+    if (clean.length <= 13) {
+        return { primary: clean.toUpperCase(), secondary: null };
+    }
+    const words = clean.split(' ');
+    if (words.length >= 2) {
+        // Balance words across two lines, keeping line 1 <= 14 chars when possible
+        let splitIdx = 1;
+        let line1 = words[0];
+        for (let i = 1; i < words.length - 1; i++) {
+            const candidate = `${line1} ${words[i]}`;
+            if (candidate.length <= 14) {
+                line1 = candidate;
+                splitIdx = i + 1;
+            } else {
+                break;
+            }
+        }
+        return {
+            primary: line1.toUpperCase(),
+            secondary: words.slice(splitIdx).join(' ').toUpperCase(),
+        };
+    }
+    return { primary: clean.toUpperCase(), secondary: null };
+};
+
+interface ClubBrandIdentityProps {
+    name?: string | null;
+    logoUrl?: string | null;
+    defaultSubtitle?: string;
+}
+
+export const ClubBrandIdentity: React.FC<ClubBrandIdentityProps> = ({
+    name,
+    logoUrl,
+    defaultSubtitle = 'TAEKWONDO CLUB',
+}) => {
+    const displayName = (name || 'Taekwondo Club').trim();
+    const { primary, secondary } = splitClubBrandName(displayName);
+    const isLongPrimary = primary.length > 13;
+
+    return (
+        <>
+            {logoUrl ? (
+                <img
+                    src={logoUrl}
+                    alt={displayName}
+                    className="w-11 h-11 rounded-xl object-cover shrink-0 border border-[#fbd36a]/50 bg-black/40 shadow-[0_0_12px_rgba(245,196,81,0.35)]"
+                />
+            ) : (
+                <KoryoCrestLogo />
+            )}
+            <div className="flex flex-col min-w-0 max-w-[185px] xl:max-w-[230px]" title={displayName}>
+                <h1
+                    className={`${
+                        isLongPrimary
+                            ? 'text-[13.5px] xl:text-[15px]'
+                            : secondary
+                              ? 'text-[15px] xl:text-[16.5px]'
+                              : 'text-[18px] xl:text-[20px]'
+                    } font-black italic tracking-[0.05em] leading-[1.08] bg-gradient-to-b from-white via-gray-100 to-gray-300 bg-clip-text text-transparent drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] whitespace-normal break-words`}
+                >
+                    {primary}
+                </h1>
+                {secondary ? (
+                    <p className="text-[10.5px] xl:text-[11.5px] font-extrabold italic tracking-[0.12em] text-[#fbd36a] uppercase mt-0.5 leading-[1.1] whitespace-normal break-words drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+                        {secondary}
+                    </p>
+                ) : (
+                    <p className="text-[8.5px] font-bold tracking-[0.22em] text-gray-200 uppercase mt-1 leading-none">
+                        {defaultSubtitle}
+                    </p>
+                )}
+                {/* Crimson Accent Bar + Slashes */}
+                <div className="flex items-center gap-1 mt-1">
+                    <span className="h-[3px] w-20 bg-gradient-to-r from-[#b91c1c] to-[var(--theme-primary-bright)] rounded-sm shadow-[0_0_8px_var(--theme-primary-glow)]" />
+                    <span className="text-[8px] font-black italic tracking-tighter text-[var(--theme-primary-bright)] leading-none">
+                        ////
+                    </span>
+                </div>
+            </div>
+        </>
+    );
+};
+
 export const KoryoCrestLogo: React.FC = () => (
     <svg viewBox="0 0 76 76" className="w-11 h-11 shrink-0 drop-shadow-[0_0_12px_rgba(245,196,81,0.5)]" aria-hidden="true">
         <defs>
@@ -367,19 +454,18 @@ export const HudNavChassis: React.FC = () => (
     </svg>
 );
 
-const navItems = [
-    { Icon: DashboardIcon, label: 'Dashboard', path: '/club/dashboard' },
-    { Icon: StudentsIcon, label: 'Alumnos', path: '/club/students' },
-    { Icon: ClassesIcon, label: 'Clases', path: '/club/courses' },
-    { Icon: AttendanceIcon, label: 'Asistencia', path: '/club/attendance' },
-    { Icon: TaekwondoBeltIcon, label: 'Taekwondo', path: '/club/taekwondo' },
-    { Icon: FinanceIcon, label: 'Finanzas', path: '/club/payments' },
-    { Icon: EventsIcon, label: 'Eventos', path: '/club/events' },
-    { Icon: CommunicationIcon, label: 'Comunicación', path: '/club/communication' },
-    { Icon: ReportsIcon, label: 'Reportes', path: '/club/reports' },
-    { Icon: StoreIcon, label: 'Tienda', path: '/club/ecommerce' },
-    { Icon: AcademyIcon, label: 'Academia', path: '/club/academy' },
-    { Icon: SettingsIcon, label: 'Configuración', path: '/club/settings' },
+const navItems: Array<{ Icon: React.FC<NavIconProps>; label: string; path: string; module: ClubModule }> = [
+    { Icon: DashboardIcon, label: 'Dashboard', path: '/club/dashboard', module: 'dashboard' },
+    { Icon: StudentsIcon, label: 'Alumnos', path: '/club/students', module: 'students' },
+    { Icon: ClassesIcon, label: 'Clases', path: '/club/courses', module: 'classes' },
+    { Icon: AttendanceIcon, label: 'Asistencia', path: '/club/attendance', module: 'attendance' },
+    { Icon: TaekwondoBeltIcon, label: 'Taekwondo', path: '/club/taekwondo', module: 'taekwondo' },
+    { Icon: FinanceIcon, label: 'Finanzas', path: '/club/payments', module: 'payments' },
+    { Icon: EventsIcon, label: 'Eventos', path: '/club/events', module: 'events' },
+    { Icon: CommunicationIcon, label: 'Comunicación', path: '/club/communication', module: 'communication' },
+    { Icon: StoreIcon, label: 'Tienda', path: '/club/ecommerce', module: 'ecommerce' },
+    { Icon: AcademyIcon, label: 'Academia', path: '/club/academy', module: 'academy' },
+    { Icon: SettingsIcon, label: 'Configuración', path: '/club/settings', module: 'settings' },
 ];
 
 const PRIMARY_LG_COUNT = 6;
@@ -511,12 +597,13 @@ const TopNavShell: React.FC<TopNavLayoutProps> = ({ children }) => {
         navigate('/club/login');
     };
 
-    const displayName = user ? `${user.firstName} ${user.lastName}`.trim() : 'Administrador';
-    const roleLabel = user?.role === 'CLUB_OWNER' ? 'Administrador' : user?.role || 'Usuario';
-    const initials = `${user?.firstName?.[0] || 'J'}${user?.lastName?.[0] || 'D'}`.toUpperCase();
+    const displayName = user ? `${user.firstName} ${user.lastName}`.trim() : 'Staff';
+    const roleLabel = getRoleLabel(user?.role);
+    const initials = `${user?.firstName?.[0] || 'U'}${user?.lastName?.[0] || ''}`.toUpperCase();
 
-    const primaryLgItems = navItems.slice(0, PRIMARY_LG_COUNT);
-    const overflowLgItems = navItems.slice(PRIMARY_LG_COUNT);
+    const visibleNavItems = navItems.filter(item => canAccessModule(user?.role, item.module));
+    const primaryLgItems = visibleNavItems.slice(0, PRIMARY_LG_COUNT);
+    const overflowLgItems = visibleNavItems.slice(PRIMARY_LG_COUNT);
     const isOverflowActive = overflowLgItems.some(item => location.pathname.startsWith(item.path));
 
     const renderNavLink = (item: typeof navItems[number], compact = false) => {
@@ -561,37 +648,17 @@ const TopNavShell: React.FC<TopNavLayoutProps> = ({ children }) => {
 
                     {/* Left Brand Crest & Typography */}
                     <Link to="/club/dashboard" className="relative z-10 flex items-center gap-2.5 pr-2 shrink-0 group">
-                        {clubDetails?.logoUrl ? (
-                            <img
-                                src={
-                                    clubDetails.logoUrl.startsWith('http') || clubDetails.logoUrl.startsWith('data:')
+                        <ClubBrandIdentity
+                            name={clubDetails?.name || user?.clubName}
+                            logoUrl={
+                                clubDetails?.logoUrl
+                                    ? clubDetails.logoUrl.startsWith('http') || clubDetails.logoUrl.startsWith('data:')
                                         ? clubDetails.logoUrl
                                         : `${apiBase}${clubDetails.logoUrl.startsWith('/') ? '' : '/'}${clubDetails.logoUrl}`
-                                }
-                                alt={clubDetails?.name || user?.clubName || 'Logo del Club'}
-                                className="w-11 h-11 rounded-xl object-cover shrink-0 border border-[#fbd36a]/50 bg-black/40 shadow-[0_0_12px_rgba(245,196,81,0.35)]"
-                            />
-                        ) : (
-                            <KoryoCrestLogo />
-                        )}
-                        <div className="flex flex-col min-w-0">
-                            <h1
-                                title={clubDetails?.name || user?.clubName || 'Taekwondo Club'}
-                                className="text-[16px] xl:text-[18px] font-black italic tracking-[0.05em] leading-none bg-gradient-to-b from-white via-gray-100 to-gray-300 bg-clip-text text-transparent drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] max-w-[165px] xl:max-w-[210px] truncate"
-                            >
-                                {(clubDetails?.name || user?.clubName || 'TAEKWONDO CLUB').toUpperCase()}
-                            </h1>
-                            <p className="text-[8.5px] font-bold tracking-[0.24em] text-gray-200 uppercase mt-1 leading-none">
-                                TAEKWONDO CLUB
-                            </p>
-                            {/* Crimson Accent Bar + Slashes */}
-                            <div className="flex items-center gap-1 mt-1.5">
-                                <span className="h-[3px] w-20 bg-gradient-to-r from-[#b91c1c] to-[var(--theme-primary-bright)] rounded-sm shadow-[0_0_8px_var(--theme-primary-glow)]" />
-                                <span className="text-[8px] font-black italic tracking-tighter text-[var(--theme-primary-bright)] leading-none">
-                                    ////
-                                </span>
-                            </div>
-                        </div>
+                                    : null
+                            }
+                            defaultSubtitle="TAEKWONDO CLUB"
+                        />
 
                         {/* Glowing Red Chevron Divider */}
                         <svg
@@ -610,15 +677,16 @@ const TopNavShell: React.FC<TopNavLayoutProps> = ({ children }) => {
                         </svg>
                     </Link>
 
-                    {/* Center Navigation Links (1360px+: All 12 items comfortably spaced, zero overflow) */}
+                    {/* Center Navigation Links (1360px+: All visible items comfortably spaced, zero overflow) */}
                     <div className="relative z-10 hidden min-[1360px]:flex flex-1 min-w-0 items-center justify-evenly gap-1 px-2">
-                        {navItems.map(item => renderNavLink(item))}
+                        {visibleNavItems.map(item => renderNavLink(item))}
                     </div>
 
-                    {/* Center Navigation Links (LG 1024-1359px: 6 Primary + Clean "Más" Dropdown) */}
+                    {/* Center Navigation Links (LG 1024-1359px: Primary + Clean "Más" Dropdown) */}
                     <div className="relative z-10 hidden lg:flex min-[1360px]:hidden flex-1 min-w-0 items-center justify-evenly gap-1 px-2">
                         {primaryLgItems.map(item => renderNavLink(item, true))}
 
+                        {overflowLgItems.length > 0 && (
                         <div className="relative" ref={moreRef}>
                             <button
                                 type="button"
@@ -660,6 +728,7 @@ const TopNavShell: React.FC<TopNavLayoutProps> = ({ children }) => {
                                 </div>
                             )}
                         </div>
+                        )}
                     </div>
 
                     {/* Right Utility & Profile Section */}
@@ -771,19 +840,20 @@ const TopNavShell: React.FC<TopNavLayoutProps> = ({ children }) => {
                                 </div>
                             </button>
 
+                            <input
+                                ref={adminPhotoInputRef}
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp,image/gif"
+                                onChange={handleAdminPhotoChange}
+                                className="hidden"
+                            />
+
                             {isProfileOpen && (
                                 <div className="absolute right-0 mt-3 w-52 bg-white text-gray-800 rounded-xl shadow-xl border border-gray-100 z-50 py-1.5 overflow-hidden">
                                     <div className="px-4 py-2 border-b border-gray-100">
                                         <p className="text-xs font-bold text-gray-900 truncate">{displayName}</p>
                                         <p className="text-[11px] text-gray-500 truncate">{user?.email || ''}</p>
                                     </div>
-                                    <input
-                                        ref={adminPhotoInputRef}
-                                        type="file"
-                                        accept="image/jpeg,image/png,image/webp,image/gif"
-                                        onChange={handleAdminPhotoChange}
-                                        className="hidden"
-                                    />
                                     <button
                                         type="button"
                                         onClick={() => adminPhotoInputRef.current?.click()}
@@ -791,15 +861,17 @@ const TopNavShell: React.FC<TopNavLayoutProps> = ({ children }) => {
                                     >
                                         <FiCamera className="text-gray-400" /> Cambiar foto de perfil
                                     </button>
-                                    <button
-                                        onClick={() => {
-                                            setIsProfileOpen(false);
-                                            navigate('/club/settings');
-                                        }}
-                                        className="w-full text-left px-4 py-2.5 text-xs font-medium text-gray-700 hover:bg-gray-50 flex items-center gap-2"
-                                    >
-                                        <FiSettings className="text-gray-400" /> Configuración
-                                    </button>
+                                    {canAccessModule(user?.role, 'settings') && (
+                                        <button
+                                            onClick={() => {
+                                                setIsProfileOpen(false);
+                                                navigate('/club/settings');
+                                            }}
+                                            className="w-full text-left px-4 py-2.5 text-xs font-medium text-gray-700 hover:bg-gray-50 flex items-center gap-2"
+                                        >
+                                            <FiSettings className="text-gray-400" /> Configuración
+                                        </button>
+                                    )}
                                     <button
                                         onClick={handleLogout}
                                         className="w-full text-left px-4 py-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2"
@@ -826,7 +898,7 @@ const TopNavShell: React.FC<TopNavLayoutProps> = ({ children }) => {
                 {isMobileMenuOpen && (
                     <div className="lg:hidden mt-2 rounded-2xl border border-[rgba(245,196,81,0.35)] bg-[#0c0709] p-4 shadow-2xl">
                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-w-3xl mx-auto">
-                            {navItems.map(item => {
+                            {visibleNavItems.map(item => {
                                 const { Icon, label, path } = item;
                                 const isActive = location.pathname.startsWith(path);
                                 return (

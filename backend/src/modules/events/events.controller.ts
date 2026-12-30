@@ -243,7 +243,7 @@ export class EventsController {
             const event = await this.verifyEventClub(eventId, req, res);
             if (!event) return;
 
-            const { studentId, paymentStatus, role, category, result } = req.body;
+            const { studentId, paymentStatus, paymentMethod, role, category, result } = req.body;
             if (!studentId) {
                 return res.status(400).json({ message: 'studentId es requerido' });
             }
@@ -258,7 +258,8 @@ export class EventsController {
             const participation = await this.service.addParticipation(eventId, studentId, paymentStatus, {
                 role,
                 category,
-                result
+                result,
+                paymentMethod,
             });
             res.status(201).json(participation);
         } catch (error: any) {
@@ -273,10 +274,11 @@ export class EventsController {
             if (!event) return;
 
             const participationId = req.params.participationId as string;
-            const { paymentStatus, category, result, role } = req.body;
+            const { paymentStatus, paymentMethod, category, result, role } = req.body;
 
             const updated = await this.service.updateParticipation(eventId, participationId, {
                 paymentStatus,
+                paymentMethod,
                 category,
                 result,
                 role

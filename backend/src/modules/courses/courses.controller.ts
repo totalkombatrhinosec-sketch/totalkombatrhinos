@@ -86,7 +86,9 @@ export class CoursesController {
             }
 
             const courses = await this.service.getAvailableForStudent(student.id, user.clubId);
-            res.status(200).json({ success: true, data: courses });
+            // Never leak videoUrl in catalog list for students; videoUrl is only released in GET /courses/:id when enrolled
+            const safeCourses = courses.map((c) => ({ ...c, videoUrl: null }));
+            res.status(200).json({ success: true, data: safeCourses });
 
         } catch (error) {
             if (error instanceof Error) {
@@ -117,8 +119,28 @@ export class CoursesController {
     getById = async (req: Request, res: Response) => {
         try {
             const id = String(req.params.id);
-            const clubId = (req as any).user.clubId;
-            const course = await this.service.findById(id, clubId);
+            const user = (req as any).user;
+            const course = await this.service.findById(id, user.clubId);
+
+            if (user.role === 'STUDENT_PARENT') {
+                const { AppDataSource } = require('../../config/database.config');
+                const { Student } = require('../../entities/student.entity');
+                const { Enrollment } = require('../../entities/enrollment.entity');
+
+                const student = await AppDataSource.getRepository(Student).findOne({
+                    where: { userId: user.userId, clubId: user.clubId },
+                });
+                const enrollment = student
+                    ? await AppDataSource.getRepository(Enrollment).findOne({
+                          where: { studentId: student.id, courseId: course.id },
+                      })
+                    : null;
+
+                if (!enrollment) {
+                    return res.status(200).json({ success: true, data: { ...course, videoUrl: null } });
+                }
+            }
+
             res.status(200).json({ success: true, data: course });
         } catch (error) {
             if (error instanceof Error) {

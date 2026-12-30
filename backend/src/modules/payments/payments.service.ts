@@ -19,6 +19,9 @@ export class PaymentsService {
             studentId: data.studentId,
             clubId,
             amount: data.amount,
+            passThroughAmount: data.passThroughAmount ?? 0,
+            concept: data.concept || 'Mensualidad',
+            category: data.category || 'MEMBERSHIP',
             dueDate: new Date(data.dueDate),
             status: PaymentStatus.PENDING,
             pointsEarned: 0

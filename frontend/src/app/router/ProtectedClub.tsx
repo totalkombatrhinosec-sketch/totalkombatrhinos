@@ -1,8 +1,8 @@
 
 import React from 'react';
 import { ProtectedRoute } from './ProtectedRoute';
-import { UserRole } from '../../types/auth.types';
+import { CLUB_STAFF_ROLES } from '../../config/permissions';
 
 export const ProtectedClub: React.FC = () => {
-    return <ProtectedRoute allowedRoles={[UserRole.CLUB_OWNER]} redirectTo="/club/login" portal="club" />;
+    return <ProtectedRoute allowedRoles={CLUB_STAFF_ROLES} redirectTo="/club/login" portal="club" />;
 };

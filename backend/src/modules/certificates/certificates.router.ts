@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { CertificatesController } from './certificates.controller';
 import { verifyToken, requireRole } from '../../middlewares/auth.middleware';
 import { UserRole } from '../../entities/user.entity';
+import { TAEKWONDO_READ_ROLES } from '../../config/roles.config';
 
 const router = Router();
 const controller = new CertificatesController();
@@ -25,7 +26,7 @@ router.get(
 router.get(
     '/',
     verifyToken,
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(TAEKWONDO_READ_ROLES),
     controller.getAll
 );
 

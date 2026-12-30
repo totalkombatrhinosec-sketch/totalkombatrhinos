@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FiX, FiInfo, FiCalendar, FiMapPin, FiUsers, FiDollarSign, FiTag, FiMap } from 'react-icons/fi';
+import { FiX, FiInfo, FiMapPin, FiUsers, FiDollarSign, FiMap, FiImage, FiTrash2 } from 'react-icons/fi';
 import { format } from 'date-fns';
 import { Event } from '../../../../services/events.service';
 import { MapPicker } from '../components/MapPicker';
@@ -20,6 +20,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({ isOpen, onCl
     const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
     const [totalSpots, setTotalSpots] = useState<number | ''>('');
     const [price, setPrice] = useState<number | ''>('');
+    const [externalCost, setExternalCost] = useState<number | ''>('');
     const [imageFile, setImageFile] = useState<File | null>(null);
     const [imagePreview, setImagePreview] = useState<string>('');
     const [description, setDescription] = useState('');
@@ -41,6 +42,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({ isOpen, onCl
             }
             setTotalSpots(eventToEdit.totalSpots ?? '');
             setPrice(eventToEdit.price ?? '');
+            setExternalCost(eventToEdit.externalCost ?? '');
             setDescription(eventToEdit.description || '');
             if (eventToEdit.latitude && eventToEdit.longitude) {
                 setCoordinates({ lat: eventToEdit.latitude, lng: eventToEdit.longitude });
@@ -65,6 +67,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({ isOpen, onCl
             setDate(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
             setTotalSpots('');
             setPrice('');
+            setExternalCost('');
             setImageFile(null);
             setImagePreview('');
             setDescription('');
@@ -74,6 +77,11 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({ isOpen, onCl
     }, [eventToEdit, isOpen]);
 
     if (!isOpen) return null;
+
+    const numericPrice = price === '' ? 0 : Math.max(0, Number(price));
+    const numericExternal = externalCost === '' ? 0 : Math.max(0, Number(externalCost));
+    const clubProfit = numericPrice - numericExternal;
+    const hasLoss = numericExternal > numericPrice;
 
     const handleSubmit = async () => {
         if (!name || !location || !date || totalSpots === '' || price === '') return;
@@ -87,7 +95,8 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({ isOpen, onCl
                 location,
                 date: new Date(date).toISOString(),
                 totalSpots: Number(totalSpots),
-                price: Number(price),
+                price: numericPrice,
+                externalCost: numericExternal,
                 description: description || undefined,
                 latitude: coordinates?.lat,
                 longitude: coordinates?.lng
@@ -106,12 +115,12 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({ isOpen, onCl
             <div className="bg-white w-full max-w-3xl h-full shadow-2xl flex flex-col animate-slide-in-right overflow-hidden relative">
                 
                 {/* Header */}
-                <div className="flex items-center justify-between px-8 py-6 border-b border-gray-100 bg-white z-10 sticky top-0">
+                <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 bg-white z-10 sticky top-0">
                     <div>
-                        <h2 className="text-2xl font-bold text-gray-900">
+                        <h2 className="text-xl font-bold text-gray-900">
                             {eventToEdit ? 'Editar Evento' : 'Crear Nuevo Evento'}
                         </h2>
-                        <p className="text-sm text-gray-500 mt-1">
+                        <p className="text-xs text-gray-500 mt-0.5">
                             {eventToEdit ? 'Modifica los datos y configuración del evento.' : 'Configura un torneo, seminario o campamento para tus alumnos.'}
                         </p>
                     </div>
@@ -119,69 +128,97 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({ isOpen, onCl
                         onClick={onClose}
                         className="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors"
                     >
-                        <FiX className="text-2xl" />
+                        <FiX className="text-xl" />
                     </button>
                 </div>
 
                 {/* Body - Scrollable */}
-                <div className="flex-1 overflow-y-auto p-8 space-y-8 hide-scrollbar bg-gray-50/30">
+                <div className="flex-1 overflow-y-auto p-6 space-y-5 hide-scrollbar bg-gray-50/40">
                     
                     {/* 1. Información Básica */}
-                    <section className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                        <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+                    <section className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+                        <h3 className="text-base font-bold text-gray-800 flex items-center gap-2">
                             <FiInfo className="text-[var(--theme-primary)]" /> Información Básica
                         </h3>
                         
-                        <div className="space-y-4">
-                            <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-1">Nombre del evento *</label>
-                                <input 
-                                    type="text" 
-                                    value={name} 
-                                    onChange={e => setName(e.target.value)} 
-                                    placeholder="Ej. Open de Ibarra" 
-                                    className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all" 
-                                />
-                            </div>
+                        <div>
+                            <label className="block text-xs font-semibold text-gray-700 mb-1.5">Nombre del evento *</label>
+                            <input 
+                                type="text" 
+                                value={name} 
+                                onChange={e => setName(e.target.value)} 
+                                placeholder="Ej. Open de Ibarra" 
+                                className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all" 
+                            />
+                        </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                <div>
-                                    <label className="block text-sm font-semibold text-gray-700 mb-1">Tipo de Evento</label>
-                                    <PremiumSelect 
-                                        value={type} 
-                                        onChange={e => setType(e.target.value)} 
-                                        className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all appearance-none text-sm"
-                                    >
-                                        <option value="Torneo">Torneo</option>
-                                        <option value="Seminario">Seminario</option>
-                                        <option value="Campamento">Campamento</option>
-                                        <option value="Tope">Tope</option>
-                                    </PremiumSelect>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="min-w-0">
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Tipo de Evento</label>
+                                <PremiumSelect 
+                                    value={type} 
+                                    onChange={e => setType(e.target.value)} 
+                                    className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all appearance-none text-sm"
+                                >
+                                    <option value="Torneo">Torneo</option>
+                                    <option value="Seminario">Seminario</option>
+                                    <option value="Campamento">Campamento</option>
+                                    <option value="Tope">Tope</option>
+                                </PremiumSelect>
+                            </div>
+                            <div className="min-w-0">
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Estado del Evento</label>
+                                <PremiumSelect 
+                                    value={status} 
+                                    onChange={e => setStatus(e.target.value)} 
+                                    className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all appearance-none text-sm font-semibold text-gray-800"
+                                >
+                                    <option value="Próximamente">🟡 Próximamente</option>
+                                    <option value="Activo">🟢 Activo (Abierto)</option>
+                                    <option value="Finalizado">⚪ Finalizado</option>
+                                    <option value="Cancelado">🔴 Cancelado</option>
+                                </PremiumSelect>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label className="block text-xs font-semibold text-gray-700 mb-1.5">Imagen Promocional</label>
+                            <div className="flex items-center gap-3 p-3 bg-gray-50 border border-dashed border-gray-300 rounded-xl hover:border-[var(--theme-primary)]/50 transition-colors">
+                                {imagePreview ? (
+                                    <div className="w-16 h-12 rounded-lg overflow-hidden flex-shrink-0 border border-gray-200 bg-white">
+                                        <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
+                                    </div>
+                                ) : (
+                                    <div className="w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0 bg-white border border-gray-200 text-gray-400">
+                                        <FiImage className="text-lg" />
+                                    </div>
+                                )}
+                                <div className="flex-1 min-w-0">
+                                    <p className="text-xs font-medium text-gray-700 truncate">
+                                        {imageFile ? imageFile.name : (imagePreview ? 'Imagen cargada' : 'Sube un banner para el evento')}
+                                    </p>
+                                    <p className="text-[11px] text-gray-400">PNG, JPG o WebP</p>
                                 </div>
-                                <div>
-                                    <label className="block text-sm font-semibold text-gray-700 mb-1">Estado del Evento</label>
-                                    <PremiumSelect 
-                                        value={status} 
-                                        onChange={e => setStatus(e.target.value)} 
-                                        className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all appearance-none text-sm font-bold text-gray-800"
-                                    >
-                                        <option value="Próximamente">🟡 Próximamente (Bloquea inscripciones)</option>
-                                        <option value="Activo">🟢 Activo (Inscripciones abiertas)</option>
-                                        <option value="Finalizado">⚪ Finalizado (Mueve al Historial)</option>
-                                        <option value="Cancelado">🔴 Cancelado (Mueve al Historial)</option>
-                                    </PremiumSelect>
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-semibold text-gray-700 mb-1">Imagen Promocional</label>
-                                    <div className="flex items-center gap-2">
-                                        {imagePreview && (
-                                            <div className="w-10 h-10 rounded-lg overflow-hidden flex-shrink-0 border border-gray-200">
-                                                <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
-                                            </div>
-                                        )}
+                                <div className="flex items-center gap-2 flex-shrink-0">
+                                    {imagePreview && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setImageFile(null);
+                                                setImagePreview('');
+                                            }}
+                                            title="Quitar imagen"
+                                            className="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-200/70 rounded-lg transition-colors"
+                                        >
+                                            <FiTrash2 className="text-sm" />
+                                        </button>
+                                    )}
+                                    <label className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[var(--theme-primary)]/10 text-[var(--theme-primary)] hover:bg-[var(--theme-primary)]/20 cursor-pointer transition-colors">
+                                        {imagePreview ? 'Cambiar' : 'Seleccionar'}
                                         <input 
                                             type="file" 
                                             accept="image/*"
+                                            className="hidden"
                                             onChange={e => {
                                                 const file = e.target.files?.[0];
                                                 if (file) {
@@ -189,125 +226,154 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({ isOpen, onCl
                                                     setImagePreview(URL.createObjectURL(file));
                                                 }
                                             }} 
-                                            className="w-full p-1.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[var(--theme-primary)]/10 file:text-[var(--theme-primary)] hover:file:bg-[var(--theme-primary)]/20 cursor-pointer" 
                                         />
-                                    </div>
+                                    </label>
                                 </div>
                             </div>
                         </div>
                     </section>
 
                     {/* 2. Detalles de Logística */}
-                    <section className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                        <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+                    <section className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+                        <h3 className="text-base font-bold text-gray-800 flex items-center gap-2">
                             <FiMapPin className="text-[var(--theme-primary)]" /> Logística
                         </h3>
                         
-                        <div className="space-y-4">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <div className="flex items-center justify-between mb-1">
-                                        <label className="block text-sm font-semibold text-gray-700">Ubicación *</label>
-                                        <button 
-                                            type="button" 
-                                            onClick={() => setShowMap(!showMap)} 
-                                            className="text-xs font-semibold text-[var(--theme-primary)] hover:underline flex items-center gap-1"
-                                        >
-                                            <FiMap /> {showMap ? 'Ocultar Mapa' : 'Usar Mapa'}
-                                        </button>
-                                    </div>
-                                    <div className="relative">
-                                        <span className="absolute left-3 top-3.5 text-gray-400"><FiMapPin /></span>
-                                        <input 
-                                            type="text" 
-                                            value={location} 
-                                            onChange={e => setLocation(e.target.value)} 
-                                            placeholder="Coliseo General Rumiñahui" 
-                                            className="w-full pl-10 p-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all" 
-                                        />
-                                    </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="min-w-0">
+                                <div className="flex items-center justify-between mb-1.5">
+                                    <label className="block text-xs font-semibold text-gray-700">Ubicación *</label>
+                                    <button 
+                                        type="button" 
+                                        onClick={() => setShowMap(!showMap)} 
+                                        className="text-xs font-semibold text-[var(--theme-primary)] hover:underline flex items-center gap-1"
+                                    >
+                                        <FiMap /> {showMap ? 'Ocultar Mapa' : 'Usar Mapa'}
+                                    </button>
                                 </div>
-                                <div>
-                                    <label className="block text-sm font-semibold text-gray-700 mb-1">Fecha y Hora *</label>
-                                    <div className="relative">
-                                        <input 
-                                            type="datetime-local" 
-                                            value={date} 
-                                            onChange={e => setDate(e.target.value)} 
-                                            className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all" 
-                                        />
-                                    </div>
+                                <div className="relative">
+                                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"><FiMapPin /></span>
+                                    <input 
+                                        type="text" 
+                                        value={location} 
+                                        onChange={e => setLocation(e.target.value)} 
+                                        placeholder="Coliseo General Rumiñahui" 
+                                        className="w-full pl-10 pr-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all" 
+                                    />
                                 </div>
                             </div>
-
-                            {showMap && (
-                                <div className="mt-4 animate-fadeIn">
-                                    <p className="text-xs text-gray-500 mb-2">Haz clic en el mapa para marcar la ubicación exacta del evento.</p>
-                                    <MapPicker position={coordinates} onChange={setCoordinates} />
-                                    {coordinates && (
-                                        <p className="text-xs text-[var(--theme-primary)] mt-2 font-medium">
-                                            Coordenadas seleccionadas: {coordinates.lat.toFixed(6)}, {coordinates.lng.toFixed(6)}
-                                        </p>
-                                    )}
-                                </div>
-                            )}
+                            <div className="min-w-0">
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Fecha y Hora *</label>
+                                <input 
+                                    type="datetime-local" 
+                                    value={date} 
+                                    onChange={e => setDate(e.target.value)} 
+                                    className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all" 
+                                />
+                            </div>
                         </div>
+
+                        {showMap && (
+                            <div className="pt-1 animate-fadeIn">
+                                <p className="text-xs text-gray-500 mb-2">Haz clic en el mapa para marcar la ubicación exacta del evento.</p>
+                                <MapPicker position={coordinates} onChange={setCoordinates} />
+                                {coordinates && (
+                                    <p className="text-xs text-[var(--theme-primary)] mt-2 font-medium">
+                                        Coordenadas seleccionadas: {coordinates.lat.toFixed(6)}, {coordinates.lng.toFixed(6)}
+                                    </p>
+                                )}
+                            </div>
+                        )}
                     </section>
 
                     {/* 3. Precios y Cupos */}
-                    <section className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                        <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
-                            <FiUsers className="text-[var(--theme-primary)]" /> Participación
+                    <section className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+                        <h3 className="text-base font-bold text-gray-800 flex items-center gap-2">
+                            <FiUsers className="text-[var(--theme-primary)]" /> Participación y Precios
                         </h3>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-1">Cupos Totales *</label>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div className="min-w-0">
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Cupos Totales *</label>
                                 <div className="relative">
-                                    <span className="absolute left-3 top-3.5 text-gray-400"><FiUsers /></span>
+                                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"><FiUsers /></span>
                                     <input 
                                         type="number" 
                                         min="1"
                                         value={totalSpots} 
                                         onChange={e => setTotalSpots(e.target.value ? Number(e.target.value) : '')} 
                                         placeholder="Ej: 150" 
-                                        className="w-full pl-10 p-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all" 
+                                        className="w-full pl-10 pr-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all" 
                                     />
                                 </div>
                             </div>
-                            <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-1">Precio ($) *</label>
+                            <div className="min-w-0">
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Precio al Alumno ($) *</label>
                                 <div className="relative">
-                                    <span className="absolute left-3 top-3.5 text-gray-400"><FiDollarSign /></span>
+                                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"><FiDollarSign /></span>
                                     <input 
                                         type="number" 
                                         min="0"
                                         step="0.01"
                                         value={price} 
-                                        onChange={e => setPrice(e.target.value ? Number(e.target.value) : '')} 
-                                        placeholder="0.00" 
-                                        className="w-full pl-10 p-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all" 
+                                        onChange={e => setPrice(e.target.value === '' ? '' : Number(e.target.value))} 
+                                        placeholder="12.00" 
+                                        className="w-full pl-10 pr-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all" 
                                     />
                                 </div>
+                            </div>
+                            <div className="min-w-0">
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Costo Asociación ($)</label>
+                                <div className="relative">
+                                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"><FiDollarSign /></span>
+                                    <input 
+                                        type="number" 
+                                        min="0"
+                                        step="0.01"
+                                        value={externalCost} 
+                                        onChange={e => setExternalCost(e.target.value === '' ? '' : Number(e.target.value))} 
+                                        placeholder="0.00" 
+                                        className="w-full pl-10 pr-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all" 
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Live Profit Summary */}
+                        <div className={`rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-3 ${
+                            hasLoss ? 'bg-red-50/70 border-red-200' : 'bg-gradient-to-r from-amber-50/60 via-white to-red-50/40 border-amber-200/70'
+                        }`}>
+                            <div className="text-xs text-gray-600 space-y-0.5">
+                                <p>Total cobrado: <span className="font-bold text-gray-900">${numericPrice.toFixed(2)}</span></p>
+                                <p>A la asociación / tercero: <span className="font-bold text-gray-800">${numericExternal.toFixed(2)}</span></p>
+                            </div>
+                            <div className="text-right">
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Ganancia club / alumno</p>
+                                <p className={`text-lg font-black ${hasLoss ? 'text-red-600' : 'text-[var(--theme-primary)]'}`}>
+                                    ${clubProfit.toFixed(2)}
+                                </p>
+                                {hasLoss && (
+                                    <p className="text-[10px] font-semibold text-red-600">El costo supera el precio al alumno</p>
+                                )}
                             </div>
                         </div>
                     </section>
                     
                     {/* Padding bottom para el scroll */}
-                    <div className="h-10"></div>
+                    <div className="h-2"></div>
                 </div>
 
                 {/* Footer / Actions */}
-                <div className="p-6 border-t border-gray-100 bg-white flex justify-end gap-3 z-10 sticky bottom-0">
+                <div className="px-6 py-4 border-t border-gray-100 bg-white flex justify-end gap-3 z-10 sticky bottom-0">
                     <button 
                         onClick={onClose}
-                        className="px-6 py-2.5 rounded-xl font-bold text-gray-500 hover:bg-gray-100 transition-colors"
+                        className="px-5 py-2.5 rounded-xl text-sm font-semibold text-gray-500 hover:bg-gray-100 transition-colors"
                     >
                         Cancelar
                     </button>
                     <button 
                         onClick={handleSubmit}
-                        disabled={isSubmitting || !name || !location || !date || totalSpots === '' || price === ''}
-                        className="px-8 py-2.5 rounded-xl font-bold text-white bg-[var(--theme-primary)] hover:bg-[var(--theme-primary-dark)] shadow-md shadow-purple-500/20 transition-all disabled:opacity-50"
+                        disabled={isSubmitting || !name || !location || !date || totalSpots === '' || price === '' || hasLoss}
+                        className="px-7 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-[var(--theme-primary)] to-[var(--theme-primary-dark)] hover:opacity-95 shadow-sm transition-all disabled:opacity-50"
                     >
                         {isSubmitting 
                             ? (eventToEdit ? 'Guardando...' : 'Creando...') 

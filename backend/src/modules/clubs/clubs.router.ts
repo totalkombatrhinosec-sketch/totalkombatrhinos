@@ -7,6 +7,8 @@ import { UserRole } from '../../entities/user.entity';
 const router = Router();
 const controller = new ClubsController();
 
+router.get('/public-branding', controller.getPublicBranding);
+
 router.post(
     '/',
     verifyToken,

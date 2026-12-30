@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import { CommunicationController } from './communication.controller';
 import { verifyToken, requireRole } from '../../middlewares/auth.middleware';
-import { UserRole } from '../../entities/user.entity';
+import { COMMUNICATION_ROLES } from '../../config/roles.config';
 
 const router = Router();
 const controller = new CommunicationController();
 
 router.use(verifyToken);
-router.use(requireRole([UserRole.CLUB_OWNER]));
+router.use(requireRole(COMMUNICATION_ROLES));
 
 router.get('/campaigns', controller.getCampaigns);
 router.post('/campaigns', controller.createCampaign);

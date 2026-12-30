@@ -30,6 +30,12 @@ export class Course {
     @Column({ default: false })
     isFree: boolean;
 
+    @Column({ type: 'text', nullable: true })
+    videoUrl: string | null;
+
+    @Column({ type: 'text', nullable: true })
+    thumbnailUrl: string | null;
+
     @Column({ default: true })
     isActive: boolean;
 

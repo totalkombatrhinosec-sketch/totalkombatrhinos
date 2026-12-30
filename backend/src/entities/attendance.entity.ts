@@ -15,6 +15,7 @@ export enum AttendanceStatus {
 @Index(['clubId'])
 @Index(['date'])
 @Index(['clubId', 'date'])
+@Index(['clubId', 'date', 'classGroupId'])
 @Index(['studentId', 'date'])
 export class Attendance {
     @PrimaryGeneratedColumn('uuid')
@@ -34,6 +35,9 @@ export class Attendance {
     @Column({ type: 'uuid' })
     clubId: string;
 
+    @Column({ type: 'uuid', nullable: true })
+    classGroupId: string | null;
+
     @Column({ type: 'date' })
     date: Date;
 
@@ -46,6 +50,9 @@ export class Attendance {
 
     @Column({ default: 0 })
     pointsEarned: number;
+
+    @Column({ type: 'boolean', default: false })
+    autoMarked: boolean;
 
     @CreateDateColumn()
     createdAt: Date;

@@ -3,7 +3,6 @@ import { TopNavLayout } from '../../../components/layout/TopNavLayout';
 import { InventoryTab } from './tabs/InventoryTab';
 import { OrdersTab } from './tabs/OrdersTab';
 import { StoreSettingsTab } from './tabs/StoreSettingsTab';
-import { FiSettings } from 'react-icons/fi';
 import { useUrlTab } from '../../../hooks/useUrlTab';
 
 const EcommerceDashboard: React.FC = () => {
@@ -20,24 +19,12 @@ const EcommerceDashboard: React.FC = () => {
             <div className="flex flex-col min-h-[calc(100vh-120px)] bg-transparent">
                 
                 {/* Main Header */}
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-                    <div>
-                        <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight flex items-center gap-3">
-                            <span className="w-1.5 h-7 rounded-full bg-gradient-to-b from-[var(--theme-primary)] to-[var(--theme-gold)]" />
-                            <span>Tienda del Club</span>
-                        </h1>
-                        <p className="text-sm text-gray-500 mt-1">Gestiona uniformes, protecciones y merchandising oficial.</p>
-                    </div>
-                    
-                    <div className="flex flex-wrap items-center gap-3">
-                        <button
-                            onClick={() => setActiveTab('configuracion')}
-                            className="bg-white border border-gray-200 hover:border-[var(--theme-gold)]/70 hover:bg-amber-50/30 text-gray-700 px-4 py-2.5 rounded-xl flex items-center gap-2 text-sm font-bold transition-all shadow-sm"
-                        >
-                            <FiSettings className="text-lg text-[var(--theme-primary)]" />
-                            <span>Vincular PayPhone</span>
-                        </button>
-                    </div>
+                <div className="mb-6">
+                    <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight flex items-center gap-3">
+                        <span className="w-1.5 h-7 rounded-full bg-gradient-to-b from-[var(--theme-primary)] to-[var(--theme-gold)]" />
+                        <span>Tienda del Club</span>
+                    </h1>
+                    <p className="text-sm text-gray-500 mt-1">Gestiona uniformes, protecciones y merchandising oficial.</p>
                 </div>
 
                 {/* Sub Navigation */}

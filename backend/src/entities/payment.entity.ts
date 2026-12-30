@@ -36,6 +36,18 @@ export class Payment {
     @Column('decimal', { precision: 10, scale: 2 })
     amount: number;
 
+    @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
+    passThroughAmount: number;
+
+    @Column({ type: 'varchar', nullable: true, default: 'Mensualidad' })
+    concept: string;
+
+    @Column({ type: 'varchar', nullable: true, default: 'MEMBERSHIP' })
+    category: string; // 'MEMBERSHIP' | 'EVENT' | 'STORE' | 'OTHER'
+
+    @Column({ type: 'uuid', nullable: true })
+    eventId: string | null;
+
     @Column({
         type: 'enum',
         enum: PaymentStatus,

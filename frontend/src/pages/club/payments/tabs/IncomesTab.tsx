@@ -160,7 +160,14 @@ export const IncomesTab: React.FC<IncomesTabProps> = ({ onNewCharge }) => {
                                                 </div>
                                             </td>
                                             <td className="py-4 px-6">
-                                                <p className="font-semibold text-gray-800">{income.concept || 'Mensualidad'}</p>
+                                                <div className="flex items-center gap-2 flex-wrap">
+                                                    <p className="font-semibold text-gray-800">{income.concept || 'Mensualidad'}</p>
+                                                    {income.category === 'EVENT' && (
+                                                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200/80">
+                                                            Evento
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </td>
                                             <td className="py-4 px-6">
                                                 <p className="text-gray-600 font-medium">
@@ -169,8 +176,13 @@ export const IncomesTab: React.FC<IncomesTabProps> = ({ onNewCharge }) => {
                                             </td>
                                             <td className="py-4 px-6">
                                                 <p className="font-black text-gray-900">${Number(income.amount).toFixed(2)}</p>
+                                                {Number(income.passThroughAmount || 0) > 0 && (
+                                                    <p className="text-[10px] text-gray-500 mt-0.5">
+                                                        Ganancia club: <span className="font-bold text-[var(--theme-primary)]">${Math.max(0, Number(income.amount) - Number(income.passThroughAmount)).toFixed(2)}</span> · Asoc.: ${Number(income.passThroughAmount).toFixed(2)}
+                                                    </p>
+                                                )}
                                                 {isPaid && income.method && (
-                                                    <p className="text-[10px] text-gray-500 mt-0.5">{income.method}</p>
+                                                    <p className="text-[10px] text-gray-400 mt-0.5">{income.method}</p>
                                                 )}
                                             </td>
                                             <td className="py-4 px-6 text-center">

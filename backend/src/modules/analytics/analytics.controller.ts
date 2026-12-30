@@ -62,18 +62,4 @@ export class AnalyticsController {
             next(error);
         }
     };
-
-    getReports = async (req: Request, res: Response, next: NextFunction) => {
-        try {
-            const clubId = (req as any).user?.clubId;
-            if (!clubId) {
-                res.status(400).json({ success: false, message: 'User is not associated with a club' });
-                return;
-            }
-            const reports = await this.service.getClubReports(clubId);
-            res.status(200).json({ success: true, data: reports });
-        } catch (error) {
-            next(error);
-        }
-    };
 }

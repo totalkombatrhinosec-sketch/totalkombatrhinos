@@ -1,15 +1,15 @@
 import { Router } from 'express';
 import { SchedulesController } from './schedules.controller';
 import { verifyToken, requireRole } from '../../middlewares/auth.middleware';
-import { UserRole } from '../../entities/user.entity';
+import { CLASSES_WRITE_ROLES } from '../../config/roles.config';
 
 const router = Router();
 
 router.use(verifyToken);
 
 router.get('/', SchedulesController.getAll);
-router.post('/', requireRole([UserRole.CLUB_OWNER]), SchedulesController.create);
-router.put('/:id', requireRole([UserRole.CLUB_OWNER]), SchedulesController.update);
-router.delete('/:id', requireRole([UserRole.CLUB_OWNER]), SchedulesController.delete);
+router.post('/', requireRole(CLASSES_WRITE_ROLES), SchedulesController.create);
+router.put('/:id', requireRole(CLASSES_WRITE_ROLES), SchedulesController.update);
+router.delete('/:id', requireRole(CLASSES_WRITE_ROLES), SchedulesController.delete);
 
 export default router;

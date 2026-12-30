@@ -13,6 +13,8 @@ export interface Attendance {
     date?: string;
     status: string;
     pointsEarned?: number;
+    autoMarked?: boolean;
+    classGroupId?: string | null;
     notes?: string;
     createdAt: string;
     class?: {

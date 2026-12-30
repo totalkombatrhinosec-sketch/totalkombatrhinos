@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import { ProductsController } from './products.controller';
 import { verifyToken, requireRole } from '../../middlewares/auth.middleware';
-import { UserRole } from '../../entities/user.entity';
+import { EXPENSES_ROLES } from '../../config/roles.config';
 import { checkPlanFeature } from '../../middlewares/plan.middleware';
 import { PlanType } from '../../entities/club.entity';
 
@@ -15,19 +15,19 @@ router.use(checkPlanFeature([PlanType.PRO, PlanType.ELITE]));
 
 router.post(
     '/',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(EXPENSES_ROLES),
     controller.create
 );
 
 router.patch(
     '/:id',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(EXPENSES_ROLES),
     controller.update
 );
 
 router.delete(
     '/:id',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(EXPENSES_ROLES),
     controller.delete
 );
 

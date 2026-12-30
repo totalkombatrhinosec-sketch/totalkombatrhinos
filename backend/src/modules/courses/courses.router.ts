@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { CoursesController } from './courses.controller';
 import { verifyToken, requireRole } from '../../middlewares/auth.middleware';
 import { UserRole } from '../../entities/user.entity';
+import { ACADEMY_ROLES } from '../../config/roles.config';
 
 const router = Router();
 const controller = new CoursesController();
@@ -11,19 +12,19 @@ router.use(verifyToken);
 
 router.post(
     '/',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(ACADEMY_ROLES),
     controller.create
 );
 
 router.patch(
     '/:id',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(ACADEMY_ROLES),
     controller.update
 );
 
 router.delete(
     '/:id',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(ACADEMY_ROLES),
     controller.delete
 );
 
@@ -35,14 +36,14 @@ router.get(
 
 router.get(
     '/',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(ACADEMY_ROLES),
     controller.getAll
 );
 
 router.get(
     '/:id',
     // Allowed for all roles to view details, assuming they have access/permission context
-    requireRole([UserRole.CLUB_OWNER, UserRole.STUDENT_PARENT]),
+    requireRole([...ACADEMY_ROLES, UserRole.STUDENT_PARENT]),
     controller.getById
 );
 

@@ -416,7 +416,9 @@ export class AnalyticsService {
         const [payAgg, expAgg, incomeSeriesRaw, expenseSeriesRaw, overdueAlerts] = await Promise.all([
             this.paymentRepo.createQueryBuilder('p')
                 .select('COUNT(p.id)', 'totalCount')
-                .addSelect(`COALESCE(SUM(CASE WHEN p.status = :paidStatus AND p.paidAt BETWEEN :mStart AND :mEnd THEN p.amount ELSE 0 END), 0)`, 'monthlyIncome')
+                .addSelect(`COALESCE(SUM(CASE WHEN p.status = :paidStatus AND p.paidAt BETWEEN :mStart AND :mEnd THEN p.amount ELSE 0 END), 0)`, 'monthlyGrossIncome')
+                .addSelect(`COALESCE(SUM(CASE WHEN p.status = :paidStatus AND p.paidAt BETWEEN :mStart AND :mEnd THEN COALESCE(p.passThroughAmount, 0) ELSE 0 END), 0)`, 'monthlyPassThrough')
+                .addSelect(`COALESCE(SUM(CASE WHEN p.status = :paidStatus AND p.paidAt BETWEEN :mStart AND :mEnd THEN (p.amount - COALESCE(p.passThroughAmount, 0)) ELSE 0 END), 0)`, 'monthlyIncome')
                 .addSelect(`COALESCE(SUM(CASE WHEN p.status = :pendingStatus THEN p.amount ELSE 0 END), 0)`, 'totalPending')
                 .addSelect(`COALESCE(SUM(CASE WHEN p.status = :lateStatus OR (p.status = :pendingStatus AND p.dueDate < :today) THEN 1 ELSE 0 END), 0)`, 'overdueCount')
                 .where('p.clubId = :clubId', { clubId })
@@ -438,7 +440,7 @@ export class AnalyticsService {
 
             this.paymentRepo.createQueryBuilder('p')
                 .select(sqlDateFormat('p.paidAt', 'month'), 'ym')
-                .addSelect('COALESCE(SUM(p.amount), 0)', 'total')
+                .addSelect('COALESCE(SUM(p.amount - COALESCE(p.passThroughAmount, 0)), 0)', 'total')
                 .where('p.clubId = :clubId', { clubId })
                 .andWhere('p.status = :paidStatus', { paidStatus: PaymentStatus.PAID })
                 .andWhere('p.paidAt BETWEEN :sixMonthsStart AND :mEnd', { sixMonthsStart, mEnd: monthEnd })
@@ -469,6 +471,8 @@ export class AnalyticsService {
         ]);
 
         const totalCount = Number(payAgg?.totalCount || 0);
+        const monthlyGrossIncome = Number(payAgg?.monthlyGrossIncome || 0);
+        const monthlyPassThrough = Number(payAgg?.monthlyPassThrough || 0);
         const monthlyIncome = Number(payAgg?.monthlyIncome || 0);
         const monthlyExpenses = Number(expAgg?.monthlyExpenses || 0);
         const totalPending = Number(payAgg?.totalPending || 0);
@@ -497,6 +501,8 @@ export class AnalyticsService {
         }));
 
         return {
+            monthlyGrossIncome,
+            monthlyPassThrough,
             monthlyIncome,
             monthlyExpenses,
             netProfit: monthlyIncome - monthlyExpenses,
@@ -508,74 +514,4 @@ export class AnalyticsService {
         };
     }
 
-    // ─── CLUB CONSOLIDATED REPORTS ────────────────────────────────
-
-    async getClubReports(clubId: string) {
-        const [financial, clubMetrics, lateDebtRows, examAgg] = await Promise.all([
-            this.getClubPaymentsSummary(clubId),
-            this.getClubDashboardMetrics(clubId),
-            this.paymentRepo.createQueryBuilder('p')
-                .leftJoin('p.student', 's')
-                .leftJoin('s.user', 'u')
-                .select('p.studentId', 'id')
-                .addSelect(`COALESCE(CONCAT(u.firstName, ' ', u.lastName), 'Alumno')`, 'name')
-                .addSelect(`COALESCE(s.beltLevel, 'Blanco')`, 'belt')
-                .addSelect('COALESCE(SUM(p.amount), 0)', 'debt')
-                .where('p.clubId = :clubId', { clubId })
-                .andWhere('p.status = :lateStatus', { lateStatus: PaymentStatus.LATE })
-                .groupBy('p.studentId')
-                .addGroupBy('u.firstName')
-                .addGroupBy('u.lastName')
-                .addGroupBy('s.beltLevel')
-                .getRawMany(),
-            this.examRepo.createQueryBuilder('e')
-                .select('COUNT(e.id)', 'total')
-                .addSelect(`COALESCE(SUM(CASE WHEN e.status != :pendingStatus THEN 1 ELSE 0 END), 0)`, 'evaluated')
-                .addSelect(`COALESCE(SUM(CASE WHEN e.status = :passedStatus THEN 1 ELSE 0 END), 0)`, 'passed')
-                .where('e.clubId = :clubId', { clubId })
-                .setParameters({
-                    pendingStatus: ExamStatus.PENDING,
-                    passedStatus: ExamStatus.PASSED,
-                })
-                .getRawOne(),
-        ]);
-
-        const totalStudents = clubMetrics.totalStudents;
-        const activeCount = clubMetrics.activeStudents;
-        const inactiveCount = Math.max(0, totalStudents - activeCount);
-        const churnRate = totalStudents > 0
-            ? Number(((inactiveCount / totalStudents) * 100).toFixed(1))
-            : 0;
-
-        const totalExams = Number(examAgg?.total || 0);
-        const evaluatedExams = Number(examAgg?.evaluated || 0);
-        const passedExams = Number(examAgg?.passed || 0);
-        const passRate = evaluatedExams > 0 ? Number(((passedExams / evaluatedExams) * 100).toFixed(1)) : 0;
-
-        const atRiskStudents = lateDebtRows.map(r => ({
-            id: r.id,
-            name: (r.name || 'Alumno').trim() || 'Alumno',
-            belt: r.belt || 'Blanco',
-            debt: Number(r.debt || 0),
-        }));
-
-        return {
-            financial,
-            retention: {
-                activeCount,
-                inactiveCount,
-                newThisMonth: clubMetrics.growthHeader.newStudents,
-                churnRate,
-                attendanceRate: clubMetrics.attendancePercentage,
-                atRiskStudents
-            },
-            academic: {
-                beltDistribution: clubMetrics.beltDistribution,
-                totalStudents,
-                passRate,
-                totalExams,
-                readyForExam: activeCount
-            }
-        };
-    }
 }

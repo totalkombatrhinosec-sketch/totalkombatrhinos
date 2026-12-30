@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { EcommerceController } from './ecommerce.controller';
 import { verifyToken, requireRole } from '../../middlewares/auth.middleware';
-import { UserRole } from '../../entities/user.entity';
+import { SETTINGS_ROLES } from '../../config/roles.config';
 import { checkPlanFeature } from '../../middlewares/plan.middleware';
 import { PlanType } from '../../entities/club.entity';
 
@@ -14,7 +14,7 @@ router.use(checkPlanFeature([PlanType.PRO, PlanType.ELITE]));
 router.get('/settings', controller.getSettings);
 router.patch(
     '/settings',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(SETTINGS_ROLES),
     controller.updateSettings
 );
 router.post('/payphone/prepare', controller.preparePayphone);

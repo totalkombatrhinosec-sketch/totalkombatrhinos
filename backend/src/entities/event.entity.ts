@@ -52,6 +52,9 @@ export class Event {
     @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
     price: number;
 
+    @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
+    externalCost: number;
+
     @Column({ nullable: true })
     imageUrl: string;
 

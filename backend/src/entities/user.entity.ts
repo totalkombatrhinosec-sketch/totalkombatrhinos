@@ -16,6 +16,9 @@ import { Exclude } from 'class-transformer';
 
 export enum UserRole {
     CLUB_OWNER = 'CLUB_OWNER',
+    CLUB_ADMIN = 'CLUB_ADMIN',
+    INSTRUCTOR = 'INSTRUCTOR',
+    RECEPTIONIST = 'RECEPTIONIST',
     STUDENT_PARENT = 'STUDENT_PARENT',
 }
 

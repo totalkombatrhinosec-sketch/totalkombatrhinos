@@ -1,5 +1,8 @@
 export enum UserRole {
     CLUB_OWNER = 'CLUB_OWNER',
+    CLUB_ADMIN = 'CLUB_ADMIN',
+    INSTRUCTOR = 'INSTRUCTOR',
+    RECEPTIONIST = 'RECEPTIONIST',
     STUDENT_PARENT = 'STUDENT_PARENT',
 }
 
@@ -11,6 +14,7 @@ export interface User {
     role: UserRole;
     clubId: string | null;
     clubName?: string | null;
+    profileImage?: string | null;
     isVerified: boolean;
     createdAt: string;
 }

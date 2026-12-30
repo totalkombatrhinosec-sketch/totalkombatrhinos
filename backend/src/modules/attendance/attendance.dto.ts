@@ -11,6 +11,10 @@ export class CreateAttendanceDto {
     @IsNotEmpty()
     date: string;
 
+    @IsString()
+    @IsOptional()
+    classGroupId?: string;
+
     @IsEnum(AttendanceStatus)
     @IsOptional()
     status?: AttendanceStatus = AttendanceStatus.PRESENT;
@@ -25,6 +29,10 @@ export class BatchAttendanceDto {
     @IsDateString()
     @IsNotEmpty()
     date: string;
+
+    @IsString()
+    @IsOptional()
+    classGroupId?: string;
 
     @IsEnum(AttendanceStatus)
     @IsOptional()

@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { PaymentsController } from './payments.controller';
 import { verifyToken, requireRole } from '../../middlewares/auth.middleware';
 import { UserRole } from '../../entities/user.entity';
+import { PAYMENTS_ROLES } from '../../config/roles.config';
 
 const router = Router();
 const controller = new PaymentsController();
@@ -11,25 +12,25 @@ router.use(verifyToken);
 
 router.post(
     '/',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(PAYMENTS_ROLES),
     controller.create
 );
 
 router.patch(
     '/:id/pay',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(PAYMENTS_ROLES),
     controller.markAsPaid
 );
 
 router.get(
     '/',
-    requireRole([UserRole.CLUB_OWNER, UserRole.STUDENT_PARENT]),
+    requireRole([...PAYMENTS_ROLES, UserRole.STUDENT_PARENT]),
     controller.getAll
 );
 
 router.get(
     '/overdue',
-    requireRole([UserRole.CLUB_OWNER]),
+    requireRole(PAYMENTS_ROLES),
     controller.getOverdue
 );
 

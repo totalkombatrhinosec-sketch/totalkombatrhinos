@@ -21,6 +21,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onViewAll }) => {
     }, []);
 
     const income = summary?.monthlyIncome ?? 0;
+    const grossIncome = summary?.monthlyGrossIncome ?? income;
+    const passThrough = summary?.monthlyPassThrough ?? 0;
     const expenses = summary?.monthlyExpenses ?? 0;
     const netProfit = summary?.netProfit ?? 0;
     const delinquencyRate = summary?.delinquencyRate ?? 0;
@@ -50,7 +52,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onViewAll }) => {
                         </div>
                     </div>
                     <p className="text-[11px] font-semibold text-emerald-600 mt-2.5 pt-2 border-t border-gray-100 flex items-center gap-1">
-                        <FiTrendingUp /> Cobrado este mes
+                        <FiTrendingUp />{' '}
+                        {passThrough > 0
+                            ? `Recaudado: $${Number(grossIncome).toFixed(2)} · Terceros: $${Number(passThrough).toFixed(2)}`
+                            : 'Ingreso real del club'}
                     </p>
                 </div>
 

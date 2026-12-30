@@ -40,6 +40,19 @@ export class ClubsService {
         return club;
     }
 
+    async getPublicBranding(): Promise<{ name: string; logoUrl: string | null } | null> {
+        const club = await this.clubRepo.findOne({
+            where: {},
+            select: ['id', 'name', 'logoUrl'],
+            order: { createdAt: 'ASC' },
+        });
+        if (!club) return null;
+        return {
+            name: club.name,
+            logoUrl: club.logoUrl || null,
+        };
+    }
+
     async findAll(): Promise<Club[]> {
         return await this.clubRepo.createQueryBuilder('club')
             .leftJoinAndSelect('club.users', 'user', 'user.role = :role', { role: UserRole.CLUB_OWNER })

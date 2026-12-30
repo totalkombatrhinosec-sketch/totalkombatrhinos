@@ -27,6 +27,15 @@ export class EventParticipation {
     @Column({ default: 'pendiente' })
     paymentStatus: string;
 
+    @Column({ type: 'uuid', nullable: true })
+    paymentId: string | null;
+
+    @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+    amountPaid: number | null;
+
+    @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+    clubProfit: number | null;
+
     @Column({ type: 'varchar', nullable: true })
     role?: string;
 

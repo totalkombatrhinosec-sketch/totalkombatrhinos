@@ -6,11 +6,31 @@ import { PointsService } from '../points/points.service';
 import { PointTransactionType } from '../../entities/point-transaction.entity';
 import { CreateAttendanceDto, BatchAttendanceDto } from './attendance.dto';
 import { AppError } from '../../utils/app-error';
-import { In } from 'typeorm';
+import { In, IsNull } from 'typeorm';
 import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Student } from '../../entities/student.entity';
 import { StudentClassGroup } from '../../entities/student-class-group.entity';
+import { ClassGroup } from '../../entities/class-group.entity';
+
+const WEEKDAY_NAMES_ES = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+
+function normalizeDayEs(day?: string): string {
+    return (day || '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+}
+
+function parseHHmmToMinutes(timeStr?: string): number | null {
+    if (!timeStr) return null;
+    const parts = timeStr.trim().split(':');
+    const hh = Number(parts[0]);
+    const mm = Number(parts[1] || 0);
+    if (Number.isNaN(hh) || Number.isNaN(mm)) return null;
+    return hh * 60 + mm;
+}
 
 export class AttendanceService {
     private attendanceRepo = AppDataSource.getRepository(Attendance);
@@ -28,12 +48,13 @@ export class AttendanceService {
         // Como la DB espera tipo 'date' (YYYY-MM-DD), es más seguro pasar el string directo.
         const dateString = data.date.split('T')[0];
 
-        // Check for duplicate attendance for this student on this date
+        // Check for duplicate attendance for this student on this date (scoped by classGroupId when provided)
         const existing = await this.attendanceRepo.findOne({
             where: {
                 studentId: data.studentId,
                 clubId,
-                date: dateString as any
+                date: dateString as any,
+                classGroupId: data.classGroupId ? data.classGroupId : IsNull(),
             }
         });
 
@@ -48,6 +69,7 @@ export class AttendanceService {
         const attendance = this.attendanceRepo.create({
             studentId: data.studentId,
             clubId,
+            classGroupId: data.classGroupId || null,
             date: dateString as any,
             status,
             pointsEarned
@@ -73,6 +95,8 @@ export class AttendanceService {
         if (uniqueIds.length === 0) return [];
 
         const dateString = data.date.split('T')[0];
+        const targetClassGroupId = data.classGroupId || null;
+
         const [validStudents, existingRecords] = await Promise.all([
             AppDataSource.getRepository(Student).find({
                 where: { id: In(uniqueIds), clubId },
@@ -83,43 +107,81 @@ export class AttendanceService {
                     studentId: In(uniqueIds),
                     clubId,
                     date: dateString as any,
+                    classGroupId: targetClassGroupId ? targetClassGroupId : IsNull(),
                 },
-                select: ['studentId'],
             }),
         ]);
 
         const validSet = new Set(validStudents.map((s) => s.id));
-        const existingSet = new Set(existingRecords.map((r) => r.studentId));
-        const targetIds = uniqueIds.filter((id) => validSet.has(id) && !existingSet.has(id));
-        if (targetIds.length === 0) return [];
+        const existingMap = new Map(existingRecords.map((r) => [r.studentId, r]));
 
         const status = data.status || AttendanceStatus.PRESENT;
         const pointsEarned =
             status === AttendanceStatus.PRESENT ? 5 : status === AttendanceStatus.LATE ? 3 : 0;
 
-        const toCreate = targetIds.map((studentId) =>
-            this.attendanceRepo.create({
-                studentId,
-                clubId,
-                date: dateString as any,
-                status,
-                pointsEarned,
-            })
-        );
+        const results: Attendance[] = [];
+        const pointDiffs: { studentId: string; diff: number }[] = [];
 
-        const saved = await this.attendanceRepo.save(toCreate);
+        await AppDataSource.transaction(async (manager) => {
+            const toCreate: Attendance[] = [];
+            const toUpdate: Attendance[] = [];
 
-        if (pointsEarned > 0) {
+            for (const studentId of uniqueIds) {
+                if (!validSet.has(studentId)) continue;
+                const existing = existingMap.get(studentId);
+                if (existing) {
+                    if (existing.status !== status || existing.autoMarked) {
+                        const prevPoints = Number(existing.pointsEarned || 0);
+                        existing.status = status;
+                        existing.pointsEarned = pointsEarned;
+                        existing.autoMarked = false;
+                        toUpdate.push(existing);
+                        const diff = pointsEarned - prevPoints;
+                        if (diff !== 0) {
+                            pointDiffs.push({ studentId, diff });
+                        }
+                    } else {
+                        results.push(existing);
+                    }
+                } else {
+                    toCreate.push(
+                        manager.create(Attendance, {
+                            studentId,
+                            clubId,
+                            classGroupId: targetClassGroupId,
+                            date: dateString as any,
+                            status,
+                            pointsEarned,
+                            autoMarked: false,
+                        })
+                    );
+                    if (pointsEarned > 0) {
+                        pointDiffs.push({ studentId, diff: pointsEarned });
+                    }
+                }
+            }
+
+            if (toCreate.length > 0) {
+                const savedCreated = await manager.save(Attendance, toCreate);
+                results.push(...savedCreated);
+            }
+            if (toUpdate.length > 0) {
+                const savedUpdated = await manager.save(Attendance, toUpdate);
+                results.push(...savedUpdated);
+            }
+        });
+
+        if (pointDiffs.length > 0) {
             await Promise.all(
-                saved.map((rec) =>
+                pointDiffs.map(({ studentId, diff }) =>
                     this.pointsService
-                        .addPoints(rec.studentId, clubId, PointTransactionType.ATTENDANCE, pointsEarned)
-                        .catch((err) => console.warn(`Failed to add points for ${rec.studentId}:`, err))
+                        .addPoints(studentId, clubId, PointTransactionType.ATTENDANCE, diff)
+                        .catch((err) => console.warn(`Failed to adjust points for ${studentId}:`, err))
                 )
             );
         }
 
-        return saved;
+        return results;
     }
 
     async findAll(
@@ -128,7 +190,7 @@ export class AttendanceService {
         limit: number = 10,
         date?: string,
         studentId?: string,
-        filters?: { startDate?: string; endDate?: string; status?: string; search?: string }
+        filters?: { startDate?: string; endDate?: string; status?: string; search?: string; classGroupId?: string }
     ) {
         const query = this.attendanceRepo.createQueryBuilder('attendance')
             .leftJoinAndSelect('attendance.student', 'student')
@@ -142,6 +204,10 @@ export class AttendanceService {
 
         if (studentId) {
             query.andWhere('attendance.studentId = :studentId', { studentId });
+        }
+
+        if (filters?.classGroupId) {
+            query.andWhere('attendance.classGroupId = :classGroupId', { classGroupId: filters.classGroupId });
         }
 
         if (filters?.startDate) {
@@ -375,6 +441,7 @@ export class AttendanceService {
 
             record.status = status;
             record.pointsEarned = newPoints;
+            record.autoMarked = false;
             const saved = await manager.save(record);
 
             if (diff !== 0) {
@@ -389,6 +456,125 @@ export class AttendanceService {
 
             return saved;
         });
+    }
+
+    /**
+     * Idempotent auto-close for finished classes on a given local date & HH:mm.
+     * Any active enrolled student without an existing attendance record (PRESENT/LATE/EXCUSED/ABSENT)
+     * in a class whose endTime + toleranceMinutes has passed is marked ABSENT (0 pts, autoMarked = true).
+     */
+    async autoCloseFinishedClasses(
+        clubId: string,
+        dateStr: string,
+        currentTimeHHmm: string,
+        toleranceMinutes: number = 0
+    ): Promise<{ closedClasses: number; createdAbsences: number; closedClassIds: string[] }> {
+        const cleanDate = (dateStr || '').split('T')[0];
+        const [y, m, d] = cleanDate.split('-').map(Number);
+        if (!y || !m || !d) {
+            return { closedClasses: 0, createdAbsences: 0, closedClassIds: [] };
+        }
+        const localDate = new Date(y, m - 1, d, 12, 0, 0);
+        const targetWeekday = WEEKDAY_NAMES_ES[localDate.getDay()];
+        const nowMinutes = parseHHmmToMinutes(currentTimeHHmm);
+        if (nowMinutes === null) {
+            return { closedClasses: 0, createdAbsences: 0, closedClassIds: [] };
+        }
+
+        const groups = await AppDataSource.getRepository(ClassGroup).find({
+            where: { clubId },
+            relations: ['scheduleTemplate', 'schedules', 'students'],
+        });
+
+        const finishedGroups: ClassGroup[] = [];
+        for (const group of groups) {
+            if (group.status && group.status.toLowerCase() !== 'activa' && group.status.toLowerCase() !== 'active') {
+                continue;
+            }
+            const endTimes: number[] = [];
+
+            if (Array.isArray(group.schedules)) {
+                for (const sch of group.schedules) {
+                    if (normalizeDayEs(sch.dayOfWeek) === targetWeekday) {
+                        const eMin = parseHHmmToMinutes(sch.endTime);
+                        if (eMin !== null) endTimes.push(eMin);
+                    }
+                }
+            }
+
+            if (group.scheduleTemplate) {
+                const tpl = group.scheduleTemplate;
+                const rawDays: string[] = Array.isArray(tpl.daysOfWeek)
+                    ? tpl.daysOfWeek
+                    : typeof tpl.daysOfWeek === 'string'
+                        ? String(tpl.daysOfWeek).split(',')
+                        : [];
+                if (rawDays.some((day) => normalizeDayEs(day) === targetWeekday)) {
+                    const eMin = parseHHmmToMinutes(tpl.endTime);
+                    if (eMin !== null) endTimes.push(eMin);
+                }
+            }
+
+            if (endTimes.length === 0) continue;
+            const latestEnd = Math.max(...endTimes);
+            if (nowMinutes > latestEnd + toleranceMinutes) {
+                finishedGroups.push(group);
+            }
+        }
+
+        if (finishedGroups.length === 0) {
+            return { closedClasses: 0, createdAbsences: 0, closedClassIds: [] };
+        }
+
+        let createdAbsences = 0;
+        const closedClassIds: string[] = [];
+
+        await AppDataSource.transaction(async (manager) => {
+            for (const group of finishedGroups) {
+                const activeStudentIds = Array.from(
+                    new Set(
+                        (group.students || [])
+                            .filter((sc) => sc.status === 'ACTIVO' && sc.studentId)
+                            .map((sc) => sc.studentId)
+                    )
+                );
+                if (activeStudentIds.length === 0) continue;
+
+                const existing = await manager.find(Attendance, {
+                    where: {
+                        clubId,
+                        date: cleanDate as any,
+                        classGroupId: group.id,
+                    },
+                    select: ['studentId'],
+                });
+                const existingSet = new Set(existing.map((r) => r.studentId));
+                const missingIds = activeStudentIds.filter((id) => !existingSet.has(id));
+
+                if (missingIds.length === 0) continue;
+
+                const toInsert = missingIds.map((studentId) =>
+                    manager.create(Attendance, {
+                        studentId,
+                        clubId,
+                        classGroupId: group.id,
+                        date: cleanDate as any,
+                        status: AttendanceStatus.ABSENT,
+                        pointsEarned: 0,
+                        autoMarked: true,
+                    })
+                );
+                await manager.save(Attendance, toInsert);
+                createdAbsences += toInsert.length;
+                closedClassIds.push(group.id);
+            }
+        });
+
+        return {
+            closedClasses: closedClassIds.length,
+            createdAbsences,
+            closedClassIds,
+        };
     }
 
     async remove(id: string, clubId: string): Promise<void> {

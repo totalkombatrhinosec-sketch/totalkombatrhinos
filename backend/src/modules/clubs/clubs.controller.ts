@@ -47,6 +47,16 @@ export class ClubsController {
         }
     };
 
+    getPublicBranding = async (_req: Request, res: Response) => {
+        try {
+            const branding = await this.service.getPublicBranding();
+            res.status(200).json({ success: true, data: branding });
+        } catch (error) {
+            console.error('Error fetching public club branding:', error);
+            res.status(500).json({ success: false, message: 'Internal server error' });
+        }
+    };
+
     getMyClub = async (req: Request, res: Response) => {
         try {
             const user = (req as any).user;

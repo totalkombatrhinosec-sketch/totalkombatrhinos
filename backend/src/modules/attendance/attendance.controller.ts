@@ -51,6 +51,7 @@ export class AttendanceController {
             const status = req.query.status as string;
             const search = req.query.search as string;
             const studentId = req.query.studentId as string;
+            const classGroupId = req.query.classGroupId as string;
 
             const isStudent = (req as any).user.role === 'STUDENT_PARENT';
             let result;
@@ -59,7 +60,7 @@ export class AttendanceController {
                 const userId = (req as any).user.userId;
                 result = await this.service.findAllForUser(userId, clubId, page, limit, date);
             } else {
-                result = await this.service.findAll(clubId, page, limit, date, studentId, { startDate, endDate, status, search });
+                result = await this.service.findAll(clubId, page, limit, date, studentId, { startDate, endDate, status, search, classGroupId });
             }
             res.status(200).json({ success: true, ...result });
         } catch (error) {
@@ -93,6 +94,25 @@ export class AttendanceController {
             res.status(200).json({ success: true, data: updated });
         } catch (error: any) {
             res.status(error?.statusCode || 400).json({ success: false, message: error?.message || 'Error updating attendance' });
+        }
+    };
+
+    autoClose = async (req: Request, res: Response) => {
+        try {
+            const clubId = (req as any).user.clubId;
+            const { date, currentTime, toleranceMinutes } = req.body || {};
+            if (!date || !currentTime) {
+                return res.status(400).json({ success: false, message: 'date and currentTime are required' });
+            }
+            const result = await this.service.autoCloseFinishedClasses(
+                clubId,
+                String(date),
+                String(currentTime),
+                typeof toleranceMinutes === 'number' ? toleranceMinutes : 0
+            );
+            res.status(200).json({ success: true, data: result });
+        } catch (error: any) {
+            res.status(500).json({ success: false, message: error?.message || 'Error closing finished classes' });
         }
     };
 

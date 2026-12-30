@@ -14,7 +14,7 @@ export class ClassesService {
         const [groups, attendanceByStudent] = await Promise.all([
             this.groupRepo.find({
                 where: { clubId },
-                relations: ['scheduleTemplate', 'students'],
+                relations: ['scheduleTemplate', 'schedules', 'students'],
                 order: { createdAt: 'DESC' }
             }),
             AppDataSource.getRepository(Attendance).createQueryBuilder('a')

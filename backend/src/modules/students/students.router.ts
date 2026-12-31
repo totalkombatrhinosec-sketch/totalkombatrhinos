@@ -117,6 +117,13 @@ router.patch(
     controller.updateCredentials
 );
 
+// Verificar si el alumno tiene datos asociados antes de eliminar
+router.get(
+    '/:id/delete-check',
+    requireRole(EXPENSES_ROLES),
+    controller.getDeleteCheck
+);
+
 // Eliminar un alumno (requiere contraseña)
 router.delete(
     '/:id',

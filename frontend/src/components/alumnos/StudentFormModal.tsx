@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { FiCamera } from 'react-icons/fi';
-import { Modal, Input, Button } from '../ui';
+import { FiCamera, FiX, FiCheck, FiClock, FiUsers } from 'react-icons/fi';
 import { studentsService } from '../../services/students.service';
 import { beltsService, Belt } from '../../services/belts.service';
+import { classesService, type ClassGroup } from '../../services/classes.service';
 import Swal from 'sweetalert2';
 import type { Student } from '../../types/students.types';
 import { PremiumSelect } from '../ui/PremiumSelect';
@@ -15,6 +15,33 @@ const resolvePhotoUrl = (url?: string | null): string | null => {
     return `${API_BASE}${url.startsWith('/') ? '' : '/'}${url}`;
 };
 
+const formatScheduleSummary = (cls: any): string => {
+    const tpl = cls?.scheduleTemplate;
+    if (tpl) {
+        const rawDays: string[] = Array.isArray(tpl.daysOfWeek)
+            ? tpl.daysOfWeek
+            : typeof tpl.daysOfWeek === 'string'
+                ? tpl.daysOfWeek.split(',').map((d: string) => d.trim()).filter(Boolean)
+                : [];
+        const shortDays = rawDays.map((d) => d.slice(0, 3)).join(', ');
+        const start = tpl.startTime ? String(tpl.startTime).slice(0, 5) : '';
+        const end = tpl.endTime ? String(tpl.endTime).slice(0, 5) : '';
+        const timeRange = start && end ? `${start}–${end}` : '';
+        return [shortDays, timeRange].filter(Boolean).join(' · ') || 'Horario asignado';
+    }
+    if (Array.isArray(cls?.schedules) && cls.schedules.length > 0) {
+        const first = cls.schedules[0];
+        const days = Array.from(new Set(cls.schedules.map((s: any) => String(s.dayOfWeek || '').slice(0, 3)).filter(Boolean))).join(', ');
+        const start = first.startTime ? String(first.startTime).slice(0, 5) : '';
+        const end = first.endTime ? String(first.endTime).slice(0, 5) : '';
+        return [days, start && end ? `${start}–${end}` : ''].filter(Boolean).join(' · ') || 'Horario asignado';
+    }
+    return 'Sin horario definido';
+};
+
+const INPUT_CLASS =
+    'w-full px-3.5 py-2.5 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl placeholder:text-gray-400 focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/15 outline-none transition-all';
+
 interface StudentFormModalProps {
     isOpen: boolean;
     onClose: () => void;
@@ -25,6 +52,9 @@ interface StudentFormModalProps {
 export const StudentFormModal: React.FC<StudentFormModalProps> = ({ isOpen, onClose, onSuccess, studentToEdit }) => {
     const [isLoading, setIsLoading] = useState(false);
     const [belts, setBelts] = useState<Belt[]>([]);
+    const [classes, setClasses] = useState<ClassGroup[]>([]);
+    const [loadingClasses, setLoadingClasses] = useState(false);
+    const [selectedClassIds, setSelectedClassIds] = useState<string[]>([]);
     const [photoFile, setPhotoFile] = useState<File | null>(null);
     const [photoPreview, setPhotoPreview] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -40,26 +70,38 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({ isOpen, onCl
     });
 
     useEffect(() => {
-        if (isOpen) {
-            const fetchBelts = async () => {
-                try {
-                    const res = await beltsService.getAll();
-                    const sorted = res.data.sort((a, b) => a.order - b.order);
-                    setBelts(sorted);
-                    // Default to the first belt if creating a new student and none is set
-                    if (!studentToEdit && sorted.length > 0 && formData.beltLevel === 'Blanco') {
-                        setFormData(prev => ({ ...prev, beltLevel: sorted[0].name }));
-                    }
-                } catch (error) {
-                    console.error('Error fetching belts:', error);
+        if (!isOpen) return;
+        const fetchBelts = async () => {
+            try {
+                const res = await beltsService.getAll();
+                const sorted = res.data.sort((a, b) => a.order - b.order);
+                setBelts(sorted);
+                if (!studentToEdit && sorted.length > 0 && formData.beltLevel === 'Blanco') {
+                    setFormData(prev => ({ ...prev, beltLevel: sorted[0].name }));
                 }
-            };
-            fetchBelts();
+            } catch (error) {
+                console.error('Error fetching belts:', error);
+            }
+        };
+        fetchBelts();
+
+        if (!studentToEdit) {
+            setLoadingClasses(true);
+            classesService.getAll()
+                .then(res => {
+                    const active = (res.data || []).filter(
+                        (c: any) => !c.status || c.status.toLowerCase() === 'activa' || c.status.toLowerCase() === 'active'
+                    );
+                    setClasses(active);
+                })
+                .catch(() => setClasses([]))
+                .finally(() => setLoadingClasses(false));
         }
-    }, [isOpen]);
+    }, [isOpen, studentToEdit]);
 
     useEffect(() => {
         setPhotoFile(null);
+        setSelectedClassIds([]);
         if (studentToEdit) {
             setPhotoPreview(resolvePhotoUrl(studentToEdit.profileImage || studentToEdit.user?.profileImage));
             setFormData({
@@ -74,7 +116,6 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({ isOpen, onCl
             });
         } else {
             setPhotoPreview(null);
-            // Reset form for creation
             setFormData({
                 firstName: '',
                 lastName: '',
@@ -87,6 +128,8 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({ isOpen, onCl
             });
         }
     }, [studentToEdit, isOpen, belts]);
+
+    if (!isOpen) return null;
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         setFormData({
@@ -102,6 +145,12 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({ isOpen, onCl
         setPhotoPreview(URL.createObjectURL(file));
     };
 
+    const toggleClassSelection = (classId: string) => {
+        setSelectedClassIds(prev =>
+            prev.includes(classId) ? prev.filter(id => id !== classId) : [...prev, classId]
+        );
+    };
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsLoading(true);
@@ -114,8 +163,19 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({ isOpen, onCl
                 Swal.fire('¡Éxito!', 'Alumno actualizado correctamente', 'success');
             } else {
                 const created = await studentsService.create(formData);
-                if (photoFile && created?.id) {
-                    await studentsService.uploadPhoto(created.id, photoFile);
+                if (created?.id) {
+                    if (photoFile) {
+                        await studentsService.uploadPhoto(created.id, photoFile);
+                    }
+                    if (selectedClassIds.length > 0) {
+                        await Promise.all(
+                            selectedClassIds.map(classGroupId =>
+                                studentsService.assignClass(created.id, classGroupId).catch(err => {
+                                    console.warn('No se pudo asignar clase:', classGroupId, err);
+                                })
+                            )
+                        );
+                    }
                 }
                 Swal.fire('¡Éxito!', 'Alumno registrado correctamente', 'success');
             }
@@ -130,140 +190,313 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({ isOpen, onCl
     };
 
     return (
-        <Modal isOpen={isOpen} onClose={onClose} title={studentToEdit ? "Editar Alumno" : "Registrar Nuevo Alumno"} maxWidth="500px">
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-                {/* Profile Photo Picker */}
-                <div className="flex items-center gap-4 pb-2 border-b border-gray-100">
-                    <div className="relative w-16 h-16 rounded-2xl overflow-hidden bg-gray-100 border border-gray-200 flex items-center justify-center shrink-0">
-                        {photoPreview ? (
-                            <img src={photoPreview} alt="Foto del alumno" className="w-full h-full object-cover" />
-                        ) : (
-                            <span className="text-xl font-extrabold text-gray-400">
-                                {(formData.firstName?.[0] || 'A').toUpperCase()}
-                            </span>
-                        )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                        <input
-                            ref={fileInputRef}
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp,image/gif"
-                            onChange={handlePhotoSelect}
-                            className="hidden"
-                        />
-                        <button
-                            type="button"
-                            onClick={() => fileInputRef.current?.click()}
-                            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-bold transition-colors"
-                        >
-                            <FiCamera />
-                            <span>{photoPreview ? 'Cambiar foto' : 'Subir foto de perfil'}</span>
-                        </button>
-                        <p className="text-[11px] text-gray-400 mt-1">
-                            Se optimiza automáticamente (WebP) y reemplaza la anterior.
-                        </p>
-                    </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                    <Input
-                        label="Nombre"
-                        name="firstName"
-                        value={formData.firstName}
-                        onChange={handleChange}
-                        required
-                    />
-                    <Input
-                        label="Apellidos"
-                        name="lastName"
-                        value={formData.lastName}
-                        onChange={handleChange}
-                        required
-                    />
-                </div>
-                
-                <Input
-                    label="Correo Electrónico"
-                    type="email"
-                    name="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    required
-                    helperText="Se enviará un correo para establecer la contraseña."
+        <div
+            className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-fade-in"
+            onClick={(e) => {
+                if (e.target === e.currentTarget) onClose();
+            }}
+        >
+            {/* Centered Modal */}
+            <div className="bg-white w-full max-w-2xl max-h-[90vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden relative border border-gray-100">
+                <span
+                    className="pointer-events-none absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[var(--theme-primary)] via-[var(--theme-gold)] to-transparent z-20"
+                    aria-hidden="true"
                 />
-                
-                <div className="grid grid-cols-2 gap-4">
-                    <Input
-                        label="Fecha de Nacimiento"
-                        type="date"
-                        name="birthDate"
-                        value={formData.birthDate}
-                        onChange={handleChange}
-                        required
-                    />
-                    <div className="input-group input-group--full">
-                        <label className="input-group__label">Cinturón Inicial</label>
-                        <PremiumSelect 
-                            name="beltLevel" 
-                            value={formData.beltLevel} 
-                            onChange={handleChange}
-                            className="input-wrapper__field"
-                            style={{ width: '100%', padding: '0.5rem 1rem', borderRadius: '0.375rem', border: '1px solid var(--border-color)', backgroundColor: 'var(--surface-color)', color: 'var(--text-color)' }}
-                        >
-                            {belts.length > 0 ? (
-                                belts.map(belt => (
-                                    <option key={belt.id} value={belt.name}>{belt.name}</option>
-                                ))
-                            ) : (
-                                <option value="Blanco">Blanco</option>
+
+                {/* Header */}
+                <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 bg-white shrink-0">
+                    <div className="flex items-center gap-2.5">
+                        <span className="w-1 h-5 rounded-full bg-[var(--theme-primary)]" />
+                        <div>
+                            <h2 className="text-lg font-extrabold text-gray-900 leading-tight">
+                                {studentToEdit ? 'Editar Alumno' : 'Registrar Nuevo Alumno'}
+                            </h2>
+                            <p className="text-xs text-gray-500 mt-0.5">
+                                {studentToEdit
+                                    ? 'Actualiza los datos personales del alumno.'
+                                    : 'Completa la ficha y opcionalmente asigna un horario.'}
+                            </p>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors"
+                    >
+                        <FiX className="text-xl" />
+                    </button>
+                </div>
+
+                {/* Body */}
+                <form id="student-form-drawer" onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5 bg-gray-50/40">
+                    {/* Block 1: Photo & Personal Info */}
+                    <section className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+                        <div className="flex items-center gap-4 pb-3 border-b border-gray-100">
+                            <div className="relative w-14 h-14 rounded-2xl overflow-hidden bg-gray-100 border border-gray-200 flex items-center justify-center shrink-0">
+                                {photoPreview ? (
+                                    <img src={photoPreview} alt="Foto del alumno" className="w-full h-full object-cover" />
+                                ) : (
+                                    <span className="text-lg font-extrabold text-gray-400">
+                                        {(formData.firstName?.[0] || 'A').toUpperCase()}
+                                    </span>
+                                )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/webp,image/gif"
+                                    onChange={handlePhotoSelect}
+                                    className="hidden"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => fileInputRef.current?.click()}
+                                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-bold transition-colors"
+                                >
+                                    <FiCamera />
+                                    <span>{photoPreview ? 'Cambiar foto' : 'Subir foto de perfil'}</span>
+                                </button>
+                                <p className="text-[11px] text-gray-400 mt-1">Se optimiza automáticamente (WebP).</p>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div>
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Nombre *</label>
+                                <input
+                                    type="text"
+                                    name="firstName"
+                                    value={formData.firstName}
+                                    onChange={handleChange}
+                                    required
+                                    placeholder="Ej. Carlos"
+                                    className={INPUT_CLASS}
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Apellidos *</label>
+                                <input
+                                    type="text"
+                                    name="lastName"
+                                    value={formData.lastName}
+                                    onChange={handleChange}
+                                    required
+                                    placeholder="Ej. Pérez"
+                                    className={INPUT_CLASS}
+                                />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label className="block text-xs font-semibold text-gray-700 mb-1.5">Correo Electrónico *</label>
+                            <input
+                                type="email"
+                                name="email"
+                                value={formData.email}
+                                onChange={handleChange}
+                                required
+                                placeholder="alumno@ejemplo.com"
+                                className={INPUT_CLASS}
+                            />
+                            {!studentToEdit && (
+                                <p className="text-[11px] text-gray-400 mt-1">Se usará como acceso al portal del alumno.</p>
                             )}
-                        </PremiumSelect>
-                        {belts.length === 0 && (
-                            <p className="text-xs text-red-500 mt-1">Configura cinturones en Taekwondo</p>
-                        )}
-                    </div>
-                </div>
+                        </div>
 
-                    <div className="input-group input-group--full">
-                        <label className="input-group__label">Género</label>
-                        <PremiumSelect 
-                            name="gender" 
-                            value={formData.gender} 
-                            onChange={handleChange}
-                            className="input-wrapper__field"
-                            style={{ width: '100%', padding: '0.5rem 1rem', borderRadius: '0.375rem', border: '1px solid var(--border-color)', backgroundColor: 'var(--surface-color)', color: 'var(--text-color)' }}
-                        >
-                            <option value="Masculino">Masculino</option>
-                            <option value="Femenino">Femenino</option>
-                            <option value="Otro">Otro</option>
-                        </PremiumSelect>
-                    </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div>
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Fecha de Nacimiento *</label>
+                                <input
+                                    type="date"
+                                    name="birthDate"
+                                    value={formData.birthDate}
+                                    onChange={handleChange}
+                                    required
+                                    className={INPUT_CLASS}
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Género</label>
+                                <PremiumSelect
+                                    name="gender"
+                                    value={formData.gender}
+                                    onChange={handleChange}
+                                    className="w-full px-3.5 py-2.5 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/15 outline-none"
+                                >
+                                    <option value="Masculino">Masculino</option>
+                                    <option value="Femenino">Femenino</option>
+                                    <option value="Otro">Otro</option>
+                                </PremiumSelect>
+                            </div>
+                        </div>
+                    </section>
 
-                <div className="grid grid-cols-2 gap-4">
-                    <Input
-                        label="Teléfono (Opcional)"
-                        type="tel"
-                        name="phone"
-                        value={formData.phone}
-                        onChange={handleChange}
-                    />
-                    <Input
-                        label="Dirección (Opcional)"
-                        type="text"
-                        name="address"
-                        value={formData.address}
-                        onChange={handleChange}
-                    />
-                </div>
+                    {/* Block 2: Taekwondo & Contact */}
+                    <section className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div>
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Cinturón Inicial</label>
+                                <PremiumSelect
+                                    name="beltLevel"
+                                    value={formData.beltLevel}
+                                    onChange={handleChange}
+                                    className="w-full px-3.5 py-2.5 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/15 outline-none"
+                                >
+                                    {belts.length > 0 ? (
+                                        belts.map(b => (
+                                            <option key={b.id} value={b.name}>{b.name}</option>
+                                        ))
+                                    ) : (
+                                        <>
+                                            <option value="Blanco">Blanco</option>
+                                            <option value="Amarillo">Amarillo</option>
+                                            <option value="Verde">Verde</option>
+                                            <option value="Azul">Azul</option>
+                                            <option value="Rojo">Rojo</option>
+                                            <option value="Negro">Negro</option>
+                                        </>
+                                    )}
+                                </PremiumSelect>
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Teléfono (Opcional)</label>
+                                <input
+                                    type="text"
+                                    name="phone"
+                                    value={formData.phone}
+                                    onChange={handleChange}
+                                    placeholder="+593 99 000 0000"
+                                    className={INPUT_CLASS}
+                                />
+                            </div>
+                        </div>
 
-                <div className="flex justify-end gap-3 mt-4">
-                    <Button type="button" variant="ghost" onClick={onClose} disabled={isLoading}>
+                        <div>
+                            <label className="block text-xs font-semibold text-gray-700 mb-1.5">Dirección (Opcional)</label>
+                            <input
+                                type="text"
+                                name="address"
+                                value={formData.address}
+                                onChange={handleChange}
+                                placeholder="Calle Principal 123"
+                                className={INPUT_CLASS}
+                            />
+                        </div>
+                    </section>
+
+                    {/* Block 3: Grupo y Horario (Only when creating) */}
+                    {!studentToEdit && (
+                        <section className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                                <div>
+                                    <h3 className="text-sm font-bold text-gray-800 flex items-center gap-1.5">
+                                        <FiClock className="text-[var(--theme-primary)]" />
+                                        Horario (Opcional)
+                                    </h3>
+                                    <p className="text-[11px] text-gray-400 mt-0.5">
+                                        Puedes asignar uno o varios horarios ahora, o hacerlo después.
+                                    </p>
+                                </div>
+                                {selectedClassIds.length > 0 && (
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-[var(--theme-primary)] border border-red-100">
+                                        {selectedClassIds.length} {selectedClassIds.length === 1 ? 'seleccionado' : 'seleccionados'}
+                                    </span>
+                                )}
+                            </div>
+
+                            {loadingClasses ? (
+                                <div className="space-y-2 animate-pulse">
+                                    <div className="h-14 rounded-xl bg-gray-100" />
+                                    <div className="h-14 rounded-xl bg-gray-100" />
+                                </div>
+                            ) : classes.length === 0 ? (
+                                <p className="text-xs text-gray-400 bg-gray-50 border border-dashed border-gray-200 rounded-xl p-3 text-center">
+                                    No hay horarios activos creados todavía.
+                                </p>
+                            ) : (
+                                <div className="space-y-2">
+                                    {classes.map((cls: any) => {
+                                        const isSelected = selectedClassIds.includes(cls.id);
+                                        const enrolled = Number(cls.enrolled ?? 0);
+                                        const capacity = Number(cls.capacity ?? 0);
+                                        const isFull = capacity > 0 && enrolled >= capacity;
+
+                                        return (
+                                            <button
+                                                key={cls.id}
+                                                type="button"
+                                                onClick={() => toggleClassSelection(cls.id)}
+                                                className={`w-full p-3 rounded-xl border text-left flex items-center justify-between gap-3 transition-all ${
+                                                    isSelected
+                                                        ? 'bg-red-50/50 border-[var(--theme-primary)] ring-1 ring-[var(--theme-primary)]/20'
+                                                        : 'bg-gray-50/70 border-gray-200 hover:bg-white hover:border-gray-300'
+                                                }`}
+                                            >
+                                                <div className="min-w-0">
+                                                    <p className="text-xs font-extrabold text-gray-900 truncate">{cls.name}</p>
+                                                    <p className="text-[11px] text-gray-500 mt-0.5 truncate">
+                                                        {formatScheduleSummary(cls)}
+                                                    </p>
+                                                </div>
+                                                <div className="flex items-center gap-2 shrink-0">
+                                                    {capacity > 0 && (
+                                                        <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                                            isFull
+                                                                ? 'bg-red-50 text-red-700 border border-red-200'
+                                                                : 'bg-white text-gray-600 border border-gray-200'
+                                                        }`}>
+                                                            <FiUsers className="text-[10px]" />
+                                                            {enrolled}/{capacity}
+                                                        </span>
+                                                    )}
+                                                    <span className={`w-5 h-5 rounded-md flex items-center justify-center border transition-colors ${
+                                                        isSelected
+                                                            ? 'bg-[var(--theme-primary)] border-[var(--theme-primary)] text-white'
+                                                            : 'bg-white border-gray-300 text-transparent'
+                                                    }`}>
+                                                        <FiCheck className="text-xs" />
+                                                    </span>
+                                                </div>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </section>
+                    )}
+                </form>
+
+                {/* Footer */}
+                <div className="px-6 py-4 border-t border-gray-100 bg-white flex justify-end gap-3 shrink-0">
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        disabled={isLoading}
+                        className="px-5 py-2.5 rounded-xl text-sm font-semibold text-gray-500 hover:bg-gray-100 transition-colors"
+                    >
                         Cancelar
-                    </Button>
-                    <Button type="submit" variant="primary" disabled={isLoading}>
+                    </button>
+                    <button
+                        type="submit"
+                        form="student-form-drawer"
+                        disabled={isLoading}
+                        className="px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-[var(--theme-primary)] to-[var(--theme-primary-dark)] hover:brightness-110 shadow-sm transition-all disabled:opacity-50"
+                    >
                         {isLoading ? 'Guardando...' : (studentToEdit ? 'Guardar Cambios' : 'Registrar Alumno')}
-                    </Button>
+                    </button>
                 </div>
-            </form>
-        </Modal>
+            </div>
+
+            <style>{`
+                .animate-fade-in {
+                    animation: fadeInModal 0.18s ease-out forwards;
+                }
+                @keyframes fadeInModal {
+                    from { opacity: 0; }
+                    to { opacity: 1; }
+                }
+            `}</style>
+        </div>
     );
 };

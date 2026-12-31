@@ -8,4 +8,7 @@ export interface CreateClassGroupDto {
     capacity: number;
     location?: string;
     scheduleTemplateId?: string;
+    daysOfWeek?: string[];
+    startTime?: string;
+    endTime?: string;
 }

@@ -3,11 +3,48 @@ import { AppDataSource } from '../../config/database.config';
 import { Student, StudentStatus } from '../../entities/student.entity';
 import { User, UserRole } from '../../entities/user.entity';
 import { RefreshToken } from '../../entities/refresh-token.entity';
+import { Attendance } from '../../entities/attendance.entity';
+import { BeltPromotion } from '../../entities/belt-promotion.entity';
+import { Certificate } from '../../entities/certificate.entity';
+import { Enrollment } from '../../entities/enrollment.entity';
+import { EventParticipation } from '../../entities/event-participation.entity';
+import { Exam } from '../../entities/exam.entity';
+import { Order } from '../../entities/order.entity';
+import { Payment } from '../../entities/payment.entity';
+import { PointTransaction } from '../../entities/point-transaction.entity';
+import { StudentClassGroup } from '../../entities/student-class-group.entity';
+import { StudentDocument } from '../../entities/student-document.entity';
+import { StudentEquipment } from '../../entities/student-equipment.entity';
+import { StudentMembership } from '../../entities/student-membership.entity';
+import { StudentNote } from '../../entities/student-note.entity';
 import { CreateStudentDto, UpdateStudentDto, ChangeBeltDto, ChangeStatusDto } from './students.dto';
 import { AppError } from '../../utils/app-error';
 import { sqlLikeInsensitive } from '../../utils/sqlDialect';
 import bcrypt from 'bcryptjs';
-import { Brackets } from 'typeorm';
+import { Brackets, EntityManager } from 'typeorm';
+
+export interface StudentDependencyItem {
+    key: string;
+    label: string;
+    count: number;
+}
+
+const STUDENT_DEPENDENCY_CHECKS: { key: string; label: string; entity: any }[] = [
+    { key: 'attendance', label: 'Asistencias', entity: Attendance },
+    { key: 'payments', label: 'Pagos', entity: Payment },
+    { key: 'memberships', label: 'Membresías', entity: StudentMembership },
+    { key: 'classes', label: 'Clases / Grupos', entity: StudentClassGroup },
+    { key: 'events', label: 'Eventos', entity: EventParticipation },
+    { key: 'exams', label: 'Exámenes', entity: Exam },
+    { key: 'beltPromotions', label: 'Ascensos de cinturón', entity: BeltPromotion },
+    { key: 'certificates', label: 'Certificados', entity: Certificate },
+    { key: 'enrollments', label: 'Cursos / Academia', entity: Enrollment },
+    { key: 'orders', label: 'Pedidos de tienda', entity: Order },
+    { key: 'pointTransactions', label: 'Movimientos de puntos', entity: PointTransaction },
+    { key: 'documents', label: 'Documentos', entity: StudentDocument },
+    { key: 'equipment', label: 'Implementación / Equipos', entity: StudentEquipment },
+    { key: 'notes', label: 'Notas / Observaciones', entity: StudentNote },
+];
 
 const formatPersonName = (value: string): string =>
     value
@@ -276,6 +313,33 @@ export class StudentsService {
         });
     }
 
+    private async countStudentDependencies(studentId: string, manager: EntityManager): Promise<StudentDependencyItem[]> {
+        const counts = await Promise.all(
+            STUDENT_DEPENDENCY_CHECKS.map(async ({ key, label, entity }) => {
+                const count = await manager.getRepository(entity).count({ where: { studentId } });
+                return { key, label, count };
+            })
+        );
+        return counts.filter((item) => item.count > 0);
+    }
+
+    async getDeleteCheck(id: string, clubId: string): Promise<{
+        canDelete: boolean;
+        totalRecords: number;
+        dependencies: StudentDependencyItem[];
+    }> {
+        const student = await this.studentRepo.findOne({ where: { id, clubId } });
+        if (!student) throw new AppError('Student not found', 404);
+
+        const dependencies = await this.countStudentDependencies(student.id, AppDataSource.manager);
+        const totalRecords = dependencies.reduce((sum, item) => sum + item.count, 0);
+        return {
+            canDelete: totalRecords === 0,
+            totalRecords,
+            dependencies,
+        };
+    }
+
     async delete(id: string, adminId: string, data: { password?: string }, clubId: string): Promise<void> {
         return await AppDataSource.transaction(async (manager) => {
             // 1. Find Admin and verify password
@@ -292,9 +356,22 @@ export class StudentsService {
             });
             if (!student) throw new AppError('Student not found', 404);
 
-            // 3. Hard Delete Student and User
+            // 3. Verify no associated records exist across any related module
+            const dependencies = await this.countStudentDependencies(student.id, manager);
+            if (dependencies.length > 0) {
+                const summary = dependencies.map((d) => `${d.count} ${d.label}`).join(', ');
+                const err: any = new AppError(
+                    `No se puede eliminar este alumno porque tiene datos asociados: ${summary}. En su lugar, puedes cambiar su estado a Inactivo.`,
+                    409
+                );
+                err.dependencies = dependencies;
+                throw err;
+            }
+
+            // 4. Hard Delete Student, refresh tokens, and linked User (only when clean / no history)
             await manager.delete(Student, student.id);
             if (student.user) {
+                await manager.delete(RefreshToken, { userId: student.user.id });
                 await manager.delete(User, student.user.id);
             }
         });

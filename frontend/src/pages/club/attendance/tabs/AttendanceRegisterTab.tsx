@@ -569,10 +569,10 @@ export const AttendanceRegisterTab: React.FC<Props> = ({ selectedDate }) => {
                                 <p className="text-xs text-gray-500 mt-0.5">Asigna días y horas a tus clases para activar la toma de lista automática.</p>
                             </div>
                             <Link
-                                to="/club/classes"
+                                to="/club/courses"
                                 className="px-4 py-2 rounded-xl bg-white border border-gray-200 hover:border-[var(--theme-primary)]/40 text-xs font-bold text-gray-800 flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap shrink-0"
                             >
-                                Ir a Clases <FiArrowRight />
+                                Ir a Horarios <FiArrowRight />
                             </Link>
                         </div>
                     ) : null}
@@ -674,7 +674,7 @@ export const AttendanceRegisterTab: React.FC<Props> = ({ selectedDate }) => {
                                 <tr className="border-b border-gray-100 text-[11px] uppercase tracking-wider text-gray-400 font-bold">
                                     <th className="py-3.5 pl-6 pr-4 w-[34%]">Alumno</th>
                                     <th className="py-3.5 px-4 w-[16%]">Cinturón</th>
-                                    <th className="py-3.5 px-4 w-[24%]">Grupo y Horario</th>
+                                    <th className="py-3.5 px-4 w-[24%]">Horario</th>
                                     <th className="py-3.5 pl-4 pr-6 text-right w-[26%]">Asistencia</th>
                                 </tr>
                             </thead>

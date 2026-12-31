@@ -1,6 +1,7 @@
 import { AppDataSource } from '../../config/database.config';
 import { ClassGroup } from '../../entities/class-group.entity';
 import { ClassSchedule } from '../../entities/class-schedule.entity';
+import { ScheduleTemplate } from '../../entities/schedule-template.entity';
 import { Attendance, AttendanceStatus } from '../../entities/attendance.entity';
 import { subDays } from 'date-fns';
 import { CreateClassGroupDto } from './classes.dto';
@@ -60,6 +61,15 @@ export class ClassesService {
         });
     }
 
+    private normalizeTime(t?: string): string {
+        if (!t) return '18:00:00';
+        const parts = t.trim().split(':');
+        const hh = (parts[0] || '00').padStart(2, '0');
+        const mm = (parts[1] || '00').padStart(2, '0');
+        const ss = (parts[2] || '00').padStart(2, '0');
+        return `${hh}:${mm}:${ss}`;
+    }
+
     async create(clubId: string, payload: CreateClassGroupDto) {
         return await AppDataSource.transaction(async transactionalEntityManager => {
             const group = new ClassGroup();
@@ -74,11 +84,43 @@ export class ClassesService {
             group.location = payload.location || 'Dojo Central';
             group.status = 'Activa';
 
-            if (payload.scheduleTemplateId) {
+            const hasInlineSchedule =
+                Array.isArray(payload.daysOfWeek) &&
+                payload.daysOfWeek.length > 0 &&
+                !!payload.startTime &&
+                !!payload.endTime;
+
+            if (hasInlineSchedule) {
+                const startNorm = this.normalizeTime(payload.startTime);
+                const endNorm = this.normalizeTime(payload.endTime);
+                const tpl = transactionalEntityManager.create(ScheduleTemplate, {
+                    clubId,
+                    name: payload.name,
+                    daysOfWeek: payload.daysOfWeek!,
+                    startTime: startNorm,
+                    endTime: endNorm,
+                });
+                const savedTpl = await transactionalEntityManager.save(ScheduleTemplate, tpl);
+                group.scheduleTemplateId = savedTpl.id;
+            } else if (payload.scheduleTemplateId) {
                 group.scheduleTemplateId = payload.scheduleTemplateId;
             }
 
-            const savedGroup = await transactionalEntityManager.save(group);
+            const savedGroup = await transactionalEntityManager.save(ClassGroup, group);
+
+            if (hasInlineSchedule) {
+                const startNorm = this.normalizeTime(payload.startTime);
+                const endNorm = this.normalizeTime(payload.endTime);
+                const rows = payload.daysOfWeek!.map((dayOfWeek) =>
+                    transactionalEntityManager.create(ClassSchedule, {
+                        classGroupId: savedGroup.id,
+                        dayOfWeek,
+                        startTime: startNorm,
+                        endTime: endNorm,
+                    })
+                );
+                await transactionalEntityManager.save(ClassSchedule, rows);
+            }
 
             return savedGroup;
         });
@@ -105,21 +147,69 @@ export class ClassesService {
     }
 
     async update(clubId: string, id: string, payload: Partial<CreateClassGroupDto> & { status?: string }) {
-        const group = await this.groupRepo.findOne({ where: { id, clubId } });
-        if (!group) return null;
+        return await AppDataSource.transaction(async manager => {
+            const group = await manager.findOne(ClassGroup, { where: { id, clubId } });
+            if (!group) return null;
 
-        if (payload.name !== undefined) group.name = payload.name;
-        if (payload.subtitle !== undefined) group.subtitle = payload.subtitle;
-        if (payload.level !== undefined) group.level = payload.level;
-        if (payload.beltColor !== undefined) group.beltColor = payload.beltColor;
-        if (payload.instructorName !== undefined) group.instructorName = payload.instructorName;
-        if (payload.instructorDegree !== undefined) group.instructorDegree = payload.instructorDegree;
-        if (payload.capacity !== undefined) group.capacity = payload.capacity;
-        if (payload.location !== undefined) group.location = payload.location;
-        if (payload.status !== undefined) group.status = payload.status;
-        if (payload.scheduleTemplateId !== undefined) group.scheduleTemplateId = payload.scheduleTemplateId;
+            if (payload.name !== undefined) group.name = payload.name;
+            if (payload.subtitle !== undefined) group.subtitle = payload.subtitle;
+            if (payload.level !== undefined) group.level = payload.level;
+            if (payload.beltColor !== undefined) group.beltColor = payload.beltColor;
+            if (payload.instructorName !== undefined) group.instructorName = payload.instructorName;
+            if (payload.instructorDegree !== undefined) group.instructorDegree = payload.instructorDegree;
+            if (payload.capacity !== undefined) group.capacity = payload.capacity;
+            if (payload.location !== undefined) group.location = payload.location;
+            if (payload.status !== undefined) group.status = payload.status;
+            if (payload.scheduleTemplateId !== undefined) group.scheduleTemplateId = payload.scheduleTemplateId;
 
-        return await this.groupRepo.save(group);
+            const hasInlineSchedule =
+                Array.isArray(payload.daysOfWeek) &&
+                payload.daysOfWeek.length > 0 &&
+                !!payload.startTime &&
+                !!payload.endTime;
+
+            if (hasInlineSchedule) {
+                const startNorm = this.normalizeTime(payload.startTime);
+                const endNorm = this.normalizeTime(payload.endTime);
+
+                if (group.scheduleTemplateId) {
+                    const existingTpl = await manager.findOne(ScheduleTemplate, {
+                        where: { id: group.scheduleTemplateId, clubId },
+                    });
+                    if (existingTpl) {
+                        existingTpl.name = group.name;
+                        existingTpl.daysOfWeek = payload.daysOfWeek!;
+                        existingTpl.startTime = startNorm;
+                        existingTpl.endTime = endNorm;
+                        await manager.save(ScheduleTemplate, existingTpl);
+                    }
+                } else {
+                    const tpl = manager.create(ScheduleTemplate, {
+                        clubId,
+                        name: group.name,
+                        daysOfWeek: payload.daysOfWeek!,
+                        startTime: startNorm,
+                        endTime: endNorm,
+                    });
+                    const savedTpl = await manager.save(ScheduleTemplate, tpl);
+                    group.scheduleTemplateId = savedTpl.id;
+                }
+
+                // Sync ClassSchedule rows
+                await manager.delete(ClassSchedule, { classGroupId: group.id });
+                const rows = payload.daysOfWeek!.map((dayOfWeek) =>
+                    manager.create(ClassSchedule, {
+                        classGroupId: group.id,
+                        dayOfWeek,
+                        startTime: startNorm,
+                        endTime: endNorm,
+                    })
+                );
+                await manager.save(ClassSchedule, rows);
+            }
+
+            return await manager.save(ClassGroup, group);
+        });
     }
 
     async delete(clubId: string, id: string) {

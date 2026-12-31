@@ -3,12 +3,10 @@ import { TopNavLayout } from '../../../components/layout/TopNavLayout';
 import { ClassSubNav } from './components/ClassSubNav';
 import { ClassesMetrics } from './components/ClassesMetrics';
 import { ClassesFilterBar, type ClassFilters } from './components/ClassesFilterBar';
-import { ClassesTable } from './components/ClassesTable';
+import { SchedulesCardGrid } from './components/SchedulesCardGrid';
 import { ClassFormModal } from './components/ClassFormModal';
 import { ClassesCalendarView } from './views/ClassesCalendarView';
-import { ClassesScheduleGrid } from './views/ClassesScheduleGrid';
-import { ClassesGroupsView } from './views/ClassesGroupsView';
-import { FiDownload, FiCalendar } from 'react-icons/fi';
+import { FiDownload, FiPlus } from 'react-icons/fi';
 import { classesService, ClassGroup } from '../../../services/classes.service';
 import { SkeletonMetricCard } from '../../../components/ui';
 import { useUrlTab } from '../../../hooks/useUrlTab';
@@ -16,7 +14,8 @@ import Swal from 'sweetalert2';
 
 const ClassesDashboard: React.FC = () => {
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-    const [activeTab, setActiveTab] = useUrlTab<'todas' | 'calendario' | 'horarios' | 'grupos'>('todas', ['todas', 'calendario', 'horarios', 'grupos']);
+    const [scheduleToEdit, setScheduleToEdit] = useState<ClassGroup | null>(null);
+    const [activeTab, setActiveTab] = useUrlTab<'todas' | 'calendario'>('todas', ['todas', 'calendario']);
     const [classes, setClasses] = useState<ClassGroup[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [filters, setFilters] = useState<ClassFilters>({
@@ -32,7 +31,7 @@ const ClassesDashboard: React.FC = () => {
             const res = await classesService.getAll();
             setClasses(res.data || []);
         } catch (error) {
-            console.error('Error fetching classes:', error);
+            console.error('Error fetching schedules:', error);
         } finally {
             setIsLoading(false);
         }
@@ -55,9 +54,45 @@ const ClassesDashboard: React.FC = () => {
         return true;
     });
 
+    const handleOpenCreate = () => {
+        setScheduleToEdit(null);
+        setIsCreateModalOpen(true);
+    };
+
+    const handleEditSchedule = (schedule: ClassGroup) => {
+        setScheduleToEdit(schedule);
+        setIsCreateModalOpen(true);
+    };
+
+    const handleDeleteSchedule = async (schedule: ClassGroup) => {
+        const confirm = await Swal.fire({
+            title: '¿Eliminar este horario?',
+            text: `Se eliminará "${schedule.name}".`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Sí, eliminar',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: '#374151',
+        });
+        if (!confirm.isConfirmed) return;
+
+        try {
+            await classesService.delete(schedule.id);
+            Swal.fire({
+                icon: 'success',
+                title: 'Horario eliminado',
+                timer: 1300,
+                showConfirmButton: false,
+            });
+            fetchClasses();
+        } catch (error: any) {
+            Swal.fire('Error', error?.response?.data?.message || 'No se pudo eliminar el horario.', 'error');
+        }
+    };
+
     const handleExport = () => {
         if (filteredClasses.length === 0) {
-            Swal.fire('Sin datos', 'No hay clases para exportar.', 'info');
+            Swal.fire('Sin datos', 'No hay horarios para exportar.', 'info');
             return;
         }
         const header = 'Nombre,Nivel,Instructor,Ubicación,Capacidad,Inscritos,Estado\n';
@@ -68,7 +103,7 @@ const ClassesDashboard: React.FC = () => {
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.setAttribute('download', 'clases_club.csv');
+        link.setAttribute('download', 'horarios_club.csv');
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
@@ -83,26 +118,26 @@ const ClassesDashboard: React.FC = () => {
                     <div>
                         <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight flex items-center gap-3">
                             <span className="w-1.5 h-7 rounded-full bg-gradient-to-b from-[var(--theme-primary)] to-[var(--theme-gold)]" />
-                            <span>Clases</span>
+                            <span>Horarios</span>
                         </h1>
-                        <p className="text-sm text-gray-500 mt-1">Gestiona todas las clases y entrenamientos del club.</p>
+                        <p className="text-sm text-gray-500 mt-1">Crea y administra los horarios de entrenamiento del club.</p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3">
-                        <button
-                            onClick={() => setActiveTab('calendario')}
-                            className="bg-white border border-gray-200 hover:border-[var(--theme-gold)]/70 hover:bg-amber-50/30 text-gray-700 px-4 py-2.5 rounded-xl flex items-center gap-2 text-sm font-semibold transition-all shadow-sm"
-                        >
-                            <FiCalendar className="text-[var(--theme-primary)]" />
-                            <span>Hoy</span>
-                        </button>
-
                         <button
                             onClick={handleExport}
                             className="bg-white border border-gray-200 hover:border-[var(--theme-gold)]/70 hover:bg-amber-50/30 text-gray-700 px-4 py-2.5 rounded-xl flex items-center gap-2 text-sm font-semibold transition-all shadow-sm"
                         >
                             <FiDownload className="text-[var(--theme-primary)]" />
                             <span>Exportar</span>
+                        </button>
+
+                        <button
+                            onClick={handleOpenCreate}
+                            className="bg-gradient-to-r from-[var(--theme-primary)] to-[var(--theme-primary-dark)] hover:brightness-110 text-white px-5 py-2.5 rounded-xl flex items-center gap-2 text-sm font-bold shadow-sm transition-all"
+                        >
+                            <FiPlus className="text-lg" />
+                            <span>Nuevo Horario</span>
                         </button>
                     </div>
                 </div>
@@ -121,23 +156,33 @@ const ClassesDashboard: React.FC = () => {
                             ) : (
                                 <ClassesMetrics classes={filteredClasses} />
                             )}
-                            <ClassesFilterBar
-                                filters={filters}
-                                onFilterChange={setFilters}
-                                instructors={uniqueInstructors}
+                            <div className="mb-6">
+                                <ClassesFilterBar
+                                    filters={filters}
+                                    onFilterChange={setFilters}
+                                    instructors={uniqueInstructors}
+                                />
+                            </div>
+                            <SchedulesCardGrid
+                                schedules={filteredClasses}
+                                isLoading={isLoading}
+                                onEdit={handleEditSchedule}
+                                onDelete={handleDeleteSchedule}
+                                onCreateNew={handleOpenCreate}
                             />
-                            <ClassesTable classes={filteredClasses} isLoading={isLoading} />
                         </>
                     )}
                     {activeTab === 'calendario' && <ClassesCalendarView classes={classes} />}
-                    {activeTab === 'horarios' && <ClassesScheduleGrid />}
-                    {activeTab === 'grupos' && <ClassesGroupsView classes={classes} onCreateNew={() => setIsCreateModalOpen(true)} />}
                 </div>
 
                 <ClassFormModal
                     isOpen={isCreateModalOpen}
-                    onClose={() => setIsCreateModalOpen(false)}
+                    onClose={() => {
+                        setIsCreateModalOpen(false);
+                        setScheduleToEdit(null);
+                    }}
                     onSave={fetchClasses}
+                    scheduleToEdit={scheduleToEdit}
                 />
             </div>
         </TopNavLayout>

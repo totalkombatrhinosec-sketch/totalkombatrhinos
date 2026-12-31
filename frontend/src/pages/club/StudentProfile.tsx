@@ -23,16 +23,20 @@ import { StudentFormModal } from '../../components/alumnos/StudentFormModal';
 import { DeleteStudentModal } from '../../components/alumnos/DeleteStudentModal';
 import { StudentQRCodeModal } from '../../components/alumnos/StudentQRCodeModal';
 import { StudentCredentialsModal } from '../../components/alumnos/profile/StudentCredentialsModal';
-import { FiArrowLeft, FiEdit2, FiChevronDown, FiLoader, FiTrash2, FiMaximize, FiKey } from 'react-icons/fi';
+import { FiArrowLeft, FiEdit2, FiChevronDown, FiLoader, FiTrash2, FiMaximize, FiKey, FiUserX, FiUserCheck } from 'react-icons/fi';
 import { Link, useParams, useNavigate } from 'react-router-dom';
+import Swal from 'sweetalert2';
 import { studentsService } from '../../services/students.service';
 import { attendanceService } from '../../services/attendance.service';
 import { useUrlTab } from '../../hooks/useUrlTab';
-import type { Student } from '../../types/students.types';
+import { useAuthStore } from '../../store/auth.store';
+import { StudentStatus, type Student } from '../../types/students.types';
 
 const StudentProfile: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
+    const { user } = useAuthStore();
+    const canManageStatusOrDelete = user?.role === 'CLUB_OWNER' || user?.role === 'CLUB_ADMIN';
     const [student, setStudent] = useState<Student | null>(null);
     const [studentClasses, setStudentClasses] = useState<any[]>([]);
     const [studentAttendances, setStudentAttendances] = useState<any[]>([]);
@@ -172,17 +176,65 @@ const StudentProfile: React.FC = () => {
                                     <FiKey className="text-gray-400" />
                                     Acceso y Contraseña
                                 </button>
+                                {canManageStatusOrDelete && student && (
+                                    <button
+                                        onClick={async () => {
+                                            setIsActionsDropdownOpen(false);
+                                            const isActive = student.status === StudentStatus.ACTIVE;
+                                            const nextStatus = isActive ? StudentStatus.INACTIVE : StudentStatus.ACTIVE;
+                                            const confirm = await Swal.fire({
+                                                title: isActive ? '¿Desactivar alumno?' : '¿Reactivar alumno?',
+                                                text: isActive
+                                                    ? `${fullName} pasará a estado Inactivo.`
+                                                    : `${fullName} volverá a estado Activo.`,
+                                                icon: 'question',
+                                                showCancelButton: true,
+                                                confirmButtonText: isActive ? 'Sí, desactivar' : 'Sí, reactivar',
+                                                cancelButtonText: 'Cancelar',
+                                                confirmButtonColor: isActive ? '#374151' : '#059669',
+                                            });
+                                            if (!confirm.isConfirmed) return;
+                                            try {
+                                                await studentsService.changeStatus(student.id, nextStatus);
+                                                Swal.fire({
+                                                    icon: 'success',
+                                                    title: isActive ? 'Alumno desactivado' : 'Alumno reactivado',
+                                                    timer: 1300,
+                                                    showConfirmButton: false,
+                                                });
+                                                fetchStudent();
+                                            } catch (error: any) {
+                                                Swal.fire('Error', error?.response?.data?.message || 'No se pudo cambiar el estado.', 'error');
+                                            }
+                                        }}
+                                        className="w-full text-left px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 flex items-center gap-2 transition-colors"
+                                    >
+                                        {student.status === StudentStatus.ACTIVE ? (
+                                            <>
+                                                <FiUserX className="text-amber-600" />
+                                                Desactivar alumno
+                                            </>
+                                        ) : (
+                                            <>
+                                                <FiUserCheck className="text-emerald-600" />
+                                                Reactivar alumno
+                                            </>
+                                        )}
+                                    </button>
+                                )}
                                 <div className="h-[1px] bg-gray-100 w-full"></div>
-                                <button
-                                    onClick={() => {
-                                        setIsActionsDropdownOpen(false);
-                                        setIsDeleteModalOpen(true);
-                                    }}
-                                    className="w-full text-left px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 flex items-center gap-2 transition-colors"
-                                >
-                                    <FiTrash2 />
-                                    Eliminar alumno
-                                </button>
+                                {canManageStatusOrDelete && (
+                                    <button
+                                        onClick={() => {
+                                            setIsActionsDropdownOpen(false);
+                                            setIsDeleteModalOpen(true);
+                                        }}
+                                        className="w-full text-left px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 flex items-center gap-2 transition-colors"
+                                    >
+                                        <FiTrash2 className="text-gray-500" />
+                                        Eliminar alumno
+                                    </button>
+                                )}
                             </div>
                         )}
                     </div>
@@ -279,7 +331,9 @@ const StudentProfile: React.FC = () => {
                     isOpen={isDeleteModalOpen}
                     onClose={() => setIsDeleteModalOpen(false)}
                     onSuccess={() => navigate('/club/students')}
+                    onDeactivated={fetchStudent}
                     studentId={student.id}
+                    studentStatus={student.status}
                     studentName={`${student.firstName || student.user?.firstName || ''} ${student.lastName || student.user?.lastName || ''}`}
                 />
             )}

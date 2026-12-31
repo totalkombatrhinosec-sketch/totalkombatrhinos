@@ -51,6 +51,15 @@ export const studentsService = {
         return data.data;
     },
 
+    getDeleteCheck: async (id: string): Promise<{
+        canDelete: boolean;
+        totalRecords: number;
+        dependencies: { key: string; label: string; count: number }[];
+    }> => {
+        const { data } = await api.get(`/students/${id}/delete-check`);
+        return data.data;
+    },
+
     delete: async (id: string, password?: string): Promise<void> => {
         await api.delete(`/students/${id}`, { data: { password } });
     },

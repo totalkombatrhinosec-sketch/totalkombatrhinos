@@ -15,6 +15,9 @@ export interface ClassGroup {
     status: string;
     scheduleTemplateId?: string;
     scheduleTemplate?: ScheduleTemplate;
+    daysOfWeek?: string[];
+    startTime?: string;
+    endTime?: string;
     enrolled?: number;
     attendanceRate?: number | null;
     enrolledStudents?: any[];

@@ -351,6 +351,20 @@ export class StudentsController {
         }
     };
 
+    getDeleteCheck = async (req: Request, res: Response) => {
+        try {
+            const id = req.params.id as string;
+            const clubId = (req as any).user.clubId;
+            const result = await this.service.getDeleteCheck(id, clubId);
+            res.status(200).json({ success: true, data: result });
+        } catch (error: any) {
+            res.status(error?.statusCode || 400).json({
+                success: false,
+                message: error?.message || 'Error al verificar datos del alumno',
+            });
+        }
+    };
+
     delete = async (req: Request, res: Response) => {
         try {
             const id = req.params.id as string;
@@ -360,13 +374,18 @@ export class StudentsController {
             
             await this.service.delete(id, adminId, data, clubId);
             res.status(200).json({ success: true, message: 'Student and linked user deleted successfully' });
-        } catch (error) {
-            if (error instanceof Error) {
-                // If it's 401, send 401
+        } catch (error: any) {
+            if (error?.statusCode === 409) {
+                res.status(409).json({
+                    success: false,
+                    message: error.message,
+                    dependencies: error.dependencies || [],
+                });
+            } else if (error instanceof Error) {
                 if (error.message === 'Invalid password') {
                     res.status(401).json({ success: false, message: error.message });
                 } else {
-                    res.status(400).json({ success: false, message: error.message });
+                    res.status((error as any)?.statusCode || 400).json({ success: false, message: error.message });
                 }
             } else {
                 res.status(500).json({ success: false, message: 'Internal server error' });

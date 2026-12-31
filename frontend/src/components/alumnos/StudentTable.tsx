@@ -3,8 +3,11 @@ import { FiEye, FiUser } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
 import { differenceInYears } from 'date-fns';
-import type { Student } from '../../types/students.types';
+import Swal from 'sweetalert2';
+import { StudentStatus, type Student } from '../../types/students.types';
 import { BeltIcon, StudentStatusBadge } from '../ui';
+import { studentsService } from '../../services/students.service';
+import { useAuthStore } from '../../store/auth.store';
 
 interface Pagination {
     total: number;
@@ -36,8 +39,44 @@ export const StudentTable: React.FC<StudentTableProps> = ({
     isLoading,
     pagination,
     onPageChange,
+    onRefresh,
 }) => {
     const { total, page, totalPages } = pagination;
+    const { user } = useAuthStore();
+    const canChangeStatus = user?.role === 'CLUB_OWNER' || user?.role === 'CLUB_ADMIN';
+
+    const handleToggleStatus = async (student: Student) => {
+        if (!canChangeStatus) return;
+        const fullName = `${student.firstName ?? student.user?.firstName ?? ''} ${student.lastName ?? student.user?.lastName ?? ''}`.trim();
+        const isActive = student.status === StudentStatus.ACTIVE;
+        const nextStatus = isActive ? StudentStatus.INACTIVE : StudentStatus.ACTIVE;
+
+        const confirm = await Swal.fire({
+            title: isActive ? '¿Desactivar alumno?' : '¿Reactivar alumno?',
+            text: isActive
+                ? `${fullName} pasará a estado Inactivo.`
+                : `${fullName} volverá a estado Activo.`,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: isActive ? 'Sí, desactivar' : 'Sí, reactivar',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: isActive ? '#374151' : '#059669',
+        });
+        if (!confirm.isConfirmed) return;
+
+        try {
+            await studentsService.changeStatus(student.id, nextStatus);
+            Swal.fire({
+                icon: 'success',
+                title: isActive ? 'Alumno desactivado' : 'Alumno reactivado',
+                timer: 1300,
+                showConfirmButton: false,
+            });
+            onRefresh?.();
+        } catch (error: any) {
+            Swal.fire('Error', error?.response?.data?.message || 'No se pudo cambiar el estado.', 'error');
+        }
+    };
 
     return (
         <div className="theme-card-luxury flex flex-col">
@@ -128,7 +167,18 @@ export const StudentTable: React.FC<StudentTableProps> = ({
                                         </td>
                                         <td className="p-4 text-center text-sm font-medium text-gray-700">{age}</td>
                                         <td className="p-4">
-                                            <StudentStatusBadge status={student.status} />
+                                            {canChangeStatus ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleToggleStatus(student)}
+                                                    title={student.status === StudentStatus.ACTIVE ? 'Clic para desactivar' : 'Clic para reactivar'}
+                                                    className="cursor-pointer transition-transform hover:scale-105 focus:outline-none"
+                                                >
+                                                    <StudentStatusBadge status={student.status} />
+                                                </button>
+                                            ) : (
+                                                <StudentStatusBadge status={student.status} />
+                                            )}
                                         </td>
                                         <td className="p-4 text-center">
                                             <div className="inline-flex items-center justify-center gap-2">

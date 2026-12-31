@@ -17,7 +17,7 @@ export const BeltFormModal: React.FC<BeltFormModalProps> = ({ isOpen, onClose, o
         order: 1,
         color: '#FFFFFF',
         secondaryColor: '',
-        level: 'Principiante',
+        level: 'Novato',
         reqs: '',
         kup: ''
     });
@@ -31,7 +31,7 @@ export const BeltFormModal: React.FC<BeltFormModalProps> = ({ isOpen, onClose, o
                 order: beltToEdit.order || 1,
                 color: beltToEdit.color || '#FFFFFF',
                 secondaryColor: beltToEdit.secondaryColor || '',
-                level: beltToEdit.level || 'Principiante',
+                level: beltToEdit.level || 'Novato',
                 reqs: beltToEdit.reqs || '',
                 kup: beltToEdit.kup || ''
             });
@@ -42,7 +42,7 @@ export const BeltFormModal: React.FC<BeltFormModalProps> = ({ isOpen, onClose, o
                 order: 1,
                 color: '#FFFFFF',
                 secondaryColor: '',
-                level: 'Principiante',
+                level: 'Novato',
                 reqs: '',
                 kup: ''
             });
@@ -184,10 +184,9 @@ export const BeltFormModal: React.FC<BeltFormModalProps> = ({ isOpen, onClose, o
                                 onChange={e => setFormData({ ...formData, level: e.target.value })}
                                 className="w-full border border-gray-200 rounded-xl px-4 py-2.5 focus:border-[var(--theme-primary)] outline-none"
                             >
-                                <option value="Principiante">Principiante</option>
+                                <option value="Novato">Novato</option>
                                 <option value="Intermedio">Intermedio</option>
                                 <option value="Avanzado">Avanzado</option>
-                                <option value="Experto">Experto</option>
                             </PremiumSelect>
                         </div>
                         <div className="col-span-2 sm:col-span-1">

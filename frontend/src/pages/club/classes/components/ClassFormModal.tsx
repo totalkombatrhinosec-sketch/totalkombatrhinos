@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { FiX, FiInfo, FiClock, FiMapPin, FiUsers, FiAward } from 'react-icons/fi';
-import { classesService, ClassGroup } from '../../../../services/classes.service';
-import { beltsService, Belt } from '../../../../services/belts.service';
+import { FiX, FiClock, FiUsers, FiMapPin, FiAward } from 'react-icons/fi';
+import { classesService, type ClassGroup } from '../../../../services/classes.service';
 import { taekwondoService, Instructor } from '../../../../services/taekwondo.service';
-import { schedulesService, ScheduleTemplate } from '../../../../services/schedules.service';
 import Swal from 'sweetalert2';
 import { PremiumSelect } from '../../../../components/ui/PremiumSelect';
 
@@ -11,328 +9,350 @@ interface ClassFormModalProps {
     isOpen: boolean;
     onClose: () => void;
     onSave?: () => void;
+    scheduleToEdit?: ClassGroup | null;
 }
 
-export const ClassFormModal: React.FC<ClassFormModalProps> = ({ isOpen, onClose, onSave }) => {
-    
+const WEEK_DAYS = [
+    { value: 'Lunes', label: 'Lun' },
+    { value: 'Martes', label: 'Mar' },
+    { value: 'Miércoles', label: 'Mié' },
+    { value: 'Jueves', label: 'Jue' },
+    { value: 'Viernes', label: 'Vie' },
+    { value: 'Sábado', label: 'Sáb' },
+    { value: 'Domingo', label: 'Dom' },
+];
+
+const INPUT_CLASS =
+    'w-full px-3.5 py-2.5 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl placeholder:text-gray-400 focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/15 outline-none transition-all';
+
+export const ClassFormModal: React.FC<ClassFormModalProps> = ({ isOpen, onClose, onSave, scheduleToEdit }) => {
     const [name, setName] = useState('');
-    const [subtitle, setSubtitle] = useState('');
-    const [level, setLevel] = useState('Principiantes');
-    
-    // Select multiple belts, storing them in an array
-    const [selectedBelts, setSelectedBelts] = useState<string[]>(['Todos']);
-    
-    // Instead of free-text instructor, we store the selected instructor's name (and degree automatically).
+    const [level, setLevel] = useState('Novato');
+    const [daysOfWeek, setDaysOfWeek] = useState<string[]>(['Lunes', 'Miércoles', 'Viernes']);
+    const [startTime, setStartTime] = useState('18:00');
+    const [endTime, setEndTime] = useState('19:30');
     const [instructorName, setInstructorName] = useState('');
     const [instructorDegree, setInstructorDegree] = useState('');
-    
     const [capacity, setCapacity] = useState(20);
     const [location, setLocation] = useState('Dojo Central');
-    const [status, setStatus] = useState('Activa');
-    const [scheduleTemplateId, setScheduleTemplateId] = useState('');
-
-    // Data from APIs
-    const [belts, setBelts] = useState<Belt[]>([]);
     const [instructors, setInstructors] = useState<Instructor[]>([]);
-    const [templates, setTemplates] = useState<ScheduleTemplate[]>([]);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
-        if (isOpen) {
-            // Resetear el formulario al abrir el modal
+        if (!isOpen) return;
+
+        if (scheduleToEdit) {
+            const tpl: any = scheduleToEdit.scheduleTemplate;
+            const rawDays: string[] = tpl?.daysOfWeek
+                ? (Array.isArray(tpl.daysOfWeek) ? tpl.daysOfWeek : String(tpl.daysOfWeek).split(',').map((d: string) => d.trim()).filter(Boolean))
+                : Array.isArray((scheduleToEdit as any).schedules)
+                    ? Array.from(new Set((scheduleToEdit as any).schedules.map((s: any) => s.dayOfWeek).filter(Boolean)))
+                    : [];
+
+            setName(scheduleToEdit.name || '');
+            setLevel(scheduleToEdit.level || 'Novato');
+            setDaysOfWeek(rawDays.length > 0 ? rawDays : ['Lunes', 'Miércoles', 'Viernes']);
+            setStartTime(tpl?.startTime ? String(tpl.startTime).slice(0, 5) : '18:00');
+            setEndTime(tpl?.endTime ? String(tpl.endTime).slice(0, 5) : '19:30');
+            setInstructorName(scheduleToEdit.instructorName || '');
+            setInstructorDegree(scheduleToEdit.instructorDegree || '');
+            setCapacity(scheduleToEdit.capacity || 20);
+            setLocation(scheduleToEdit.location || 'Dojo Central');
+        } else {
             setName('');
-            setSubtitle('');
-            setLevel('Principiantes');
-            setSelectedBelts(['Todos']);
+            setLevel('Novato');
+            setDaysOfWeek(['Lunes', 'Miércoles', 'Viernes']);
+            setStartTime('18:00');
+            setEndTime('19:30');
             setCapacity(20);
-            setStatus('Activa');
-            
-            beltsService.getAll().then(res => setBelts(res.data)).catch(console.error);
-            taekwondoService.getInstructors().then(res => {
-                setInstructors(res.data);
-                if (res.data.length > 0 && !instructorName) {
+            setLocation('Dojo Central');
+        }
+
+        taekwondoService.getInstructors()
+            .then(res => {
+                setInstructors(res.data || []);
+                if (!scheduleToEdit && res.data?.length > 0) {
                     setInstructorName(res.data[0].name);
                     setInstructorDegree(res.data[0].degree);
                 }
-            }).catch(console.error);
-            schedulesService.getAll().then(res => {
-                setTemplates(res.data.data || []);
-                if (res.data.data?.length > 0) {
-                    setScheduleTemplateId(res.data.data[0].id);
-                }
-            }).catch(console.error);
-        }
-    }, [isOpen]);
+            })
+            .catch(() => {});
+    }, [isOpen, scheduleToEdit]);
+
+    if (!isOpen) return null;
+
+    const toggleDay = (day: string) => {
+        setDaysOfWeek(prev =>
+            prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day]
+        );
+    };
 
     const handleInstructorChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
         const selected = instructors.find(i => i.name === e.target.value);
         if (selected) {
             setInstructorName(selected.name);
             setInstructorDegree(selected.degree);
+        } else {
+            setInstructorName(e.target.value);
+            setInstructorDegree('');
         }
     };
 
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    
-    if (!isOpen) return null;
-
-    const handleSubmit = async () => {
-        if (!name) {
-            Swal.fire('Error', 'El nombre de la clase es obligatorio', 'error');
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!name.trim()) {
+            Swal.fire('Error', 'El nombre del horario es obligatorio.', 'error');
             return;
         }
-        
-        const payload: Partial<ClassGroup> = {
-            name,
-            subtitle,
-            level,
-            beltColor: selectedBelts.join(', '),
-            instructorName,
-            instructorDegree,
-            capacity: Number(capacity),
-            location,
-            status,
-            scheduleTemplateId: scheduleTemplateId || undefined
-        };
+        if (daysOfWeek.length === 0) {
+            Swal.fire('Error', 'Selecciona al menos un día de la semana.', 'error');
+            return;
+        }
+        if (!startTime || !endTime || startTime >= endTime) {
+            Swal.fire('Error', 'La hora de fin debe ser posterior a la hora de inicio.', 'error');
+            return;
+        }
 
         setIsSubmitting(true);
         try {
-            await classesService.create(payload);
-            Swal.fire('Éxito', 'Clase creada correctamente', 'success');
-            if (onSave) onSave();
+            const payload = {
+                name: name.trim(),
+                level,
+                beltColor: level,
+                instructorName,
+                instructorDegree,
+                capacity: Number(capacity) || 20,
+                location: location.trim() || 'Dojo Central',
+                daysOfWeek,
+                startTime,
+                endTime,
+            };
+
+            if (scheduleToEdit) {
+                await classesService.update(scheduleToEdit.id, payload);
+                Swal.fire({
+                    icon: 'success',
+                    title: '¡Horario actualizado!',
+                    timer: 1400,
+                    showConfirmButton: false,
+                });
+            } else {
+                await classesService.create(payload);
+                Swal.fire({
+                    icon: 'success',
+                    title: '¡Horario creado!',
+                    text: 'Ya está disponible en Calendario, Alumnos y Asistencia.',
+                    timer: 1500,
+                    showConfirmButton: false,
+                });
+            }
+            onSave?.();
             onClose();
-        } catch (error) {
-            console.error(error);
-            Swal.fire('Error', 'No se pudo crear la clase', 'error');
+        } catch (error: any) {
+            Swal.fire('Error', error?.response?.data?.message || 'No se pudo guardar el horario.', 'error');
         } finally {
             setIsSubmitting(false);
         }
     };
 
-    const selectedTemplateInfo = templates.find(t => t.id === scheduleTemplateId);
-
     return (
-        <div className="fixed inset-0 z-[999] flex justify-end bg-gray-900/40 backdrop-blur-sm transition-all duration-300">
-            {/* Modal Container - Offcanvas style on the right */}
-            <div className="bg-white w-full max-w-3xl h-full shadow-2xl flex flex-col animate-slide-in-right overflow-hidden relative">
-                
+        <div
+            className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm"
+            onClick={(e) => {
+                if (e.target === e.currentTarget) onClose();
+            }}
+        >
+            <div className="bg-white w-full max-w-xl max-h-[90vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden relative border border-gray-100">
+                <span
+                    className="pointer-events-none absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[var(--theme-primary)] via-[var(--theme-gold)] to-transparent z-20"
+                    aria-hidden="true"
+                />
+
                 {/* Header */}
-                <div className="flex items-center justify-between px-8 py-6 border-b border-gray-100 bg-white z-10 sticky top-0">
-                    <div>
-                        <h2 className="text-2xl font-bold text-gray-900">Crear Nueva Clase</h2>
-                        <p className="text-sm text-gray-500 mt-1">Configura el entrenamiento, horarios y cupos.</p>
+                <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 bg-white shrink-0">
+                    <div className="flex items-center gap-2.5">
+                        <span className="w-1 h-5 rounded-full bg-[var(--theme-primary)]" />
+                        <div>
+                            <h2 className="text-lg font-extrabold text-gray-900 leading-tight">
+                                {scheduleToEdit ? 'Editar Horario' : 'Nuevo Horario'}
+                            </h2>
+                            <p className="text-xs text-gray-500 mt-0.5">
+                                {scheduleToEdit
+                                    ? 'Modifica los días, horas, nivel o cupos de este horario.'
+                                    : 'Define el nombre, días, horas y cupos en un solo paso.'}
+                            </p>
+                        </div>
                     </div>
-                    <button 
+                    <button
+                        type="button"
                         onClick={onClose}
                         className="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors"
                     >
-                        <FiX className="text-2xl" />
+                        <FiX className="text-xl" />
                     </button>
                 </div>
 
-                {/* Body - Scrollable */}
-                <div className="flex-1 overflow-y-auto p-8 space-y-10 hide-scrollbar bg-gray-50/30">
-                    
-                    {/* 1. Información Básica */}
-                    <section className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                        <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
-                            <FiInfo className="text-[var(--theme-primary)]" /> Información Básica
-                        </h3>
-                        
-                        <div className="space-y-4">
+                {/* Body */}
+                <form id="create-schedule-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5 bg-gray-50/40">
+                    {/* Nombre y Nivel */}
+                    <section className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-1">Nombre de la clase *</label>
-                                <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Ej. Principiantes A" className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all" />
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Nombre del Horario *</label>
+                                <input
+                                    type="text"
+                                    value={name}
+                                    onChange={(e) => setName(e.target.value)}
+                                    required
+                                    placeholder="Ej. Adultos Noche"
+                                    className={INPUT_CLASS}
+                                />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-1">Descripción corta / Subtítulo</label>
-                                <textarea rows={2} value={subtitle} onChange={e => setSubtitle(e.target.value)} placeholder="Breve descripción del entrenamiento..." className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all resize-none"></textarea>
-                            </div>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                    <label className="block text-sm font-semibold text-gray-700 mb-1">Nivel</label>
-                                    <PremiumSelect value={level} onChange={e => setLevel(e.target.value)} className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all appearance-none">
-                                        <option>Principiantes</option>
-                                        <option>Intermedios</option>
-                                        <option>Avanzados</option>
-                                        <option>Competición</option>
-                                    </PremiumSelect>
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-semibold text-gray-700 mb-1">Estado</label>
-                                    <PremiumSelect value={status} onChange={e => setStatus(e.target.value)} className="w-full p-3 bg-green-50 text-green-700 border border-green-200 rounded-xl outline-none font-medium appearance-none">
-                                        <option>Activa</option>
-                                        <option>Inactiva / Oculta</option>
-                                    </PremiumSelect>
-                                </div>
-                            </div>
-                        </div>
-                    </section>
-
-                    {/* 2. Niveles y Cinturones */}
-                    <section className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                        <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
-                            <FiAward className="text-[var(--theme-primary)]" /> Cinturones Admitidos
-                        </h3>
-                        
-                        <div className="flex flex-wrap gap-2">
-                            <button
-                                type="button"
-                                onClick={() => setSelectedBelts(['Todos'])}
-                                className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${selectedBelts.includes('Todos') ? 'bg-[var(--theme-primary)] text-white shadow-md shadow-red-600/20' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
-                            >
-                                Todos los cinturones
-                            </button>
-                            {belts.map(b => (
-                                <button
-                                    key={b.id}
-                                    type="button"
-                                    onClick={() => {
-                                        let newBelts = [...selectedBelts];
-                                        if (newBelts.includes('Todos')) {
-                                            newBelts = [];
-                                        }
-                                        if (newBelts.includes(b.name)) {
-                                            newBelts = newBelts.filter(belt => belt !== b.name);
-                                            if (newBelts.length === 0) newBelts = ['Todos'];
-                                        } else {
-                                            newBelts.push(b.name);
-                                        }
-                                        setSelectedBelts(newBelts);
-                                    }}
-                                    className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${selectedBelts.includes(b.name) ? 'bg-[var(--theme-primary)] text-white shadow-md shadow-red-600/20' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5 flex items-center gap-1">
+                                    <FiAward className="text-[var(--theme-primary)]" /> Nivel
+                                </label>
+                                <PremiumSelect
+                                    value={level}
+                                    onChange={(e) => setLevel(e.target.value)}
+                                    className="w-full px-3.5 py-2.5 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/15 outline-none"
                                 >
-                                    {b.name}
-                                </button>
-                            ))}
+                                    <option value="Novato">Novato</option>
+                                    <option value="Intermedio">Intermedio</option>
+                                    <option value="Avanzado">Avanzado</option>
+                                </PremiumSelect>
+                            </div>
+                        </div>
+
+                        {/* Días */}
+                        <div>
+                            <label className="block text-xs font-semibold text-gray-700 mb-2">Días de entrenamiento *</label>
+                            <div className="flex flex-wrap gap-2">
+                                {WEEK_DAYS.map((d) => {
+                                    const active = daysOfWeek.includes(d.value);
+                                    return (
+                                        <button
+                                            key={d.value}
+                                            type="button"
+                                            onClick={() => toggleDay(d.value)}
+                                            className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all ${
+                                                active
+                                                    ? 'bg-gradient-to-r from-[var(--theme-primary)] to-[var(--theme-primary-dark)] text-white border-transparent shadow-sm'
+                                                    : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-white hover:border-gray-300'
+                                            }`}
+                                        >
+                                            {d.label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        {/* Horas */}
+                        <div className="grid grid-cols-2 gap-3.5">
+                            <div>
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5 flex items-center gap-1">
+                                    <FiClock className="text-[var(--theme-primary)]" /> Hora de inicio *
+                                </label>
+                                <input
+                                    type="time"
+                                    value={startTime}
+                                    onChange={(e) => setStartTime(e.target.value)}
+                                    required
+                                    className={INPUT_CLASS}
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5 flex items-center gap-1">
+                                    <FiClock className="text-[var(--theme-primary)]" /> Hora de fin *
+                                </label>
+                                <input
+                                    type="time"
+                                    value={endTime}
+                                    onChange={(e) => setEndTime(e.target.value)}
+                                    required
+                                    className={INPUT_CLASS}
+                                />
+                            </div>
                         </div>
                     </section>
 
-                    {/* 3. Instructores */}
-                    <section className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                        <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
-                            <FiUsers className="text-[var(--theme-primary)]" /> Instructores
-                        </h3>
-                        <div className="grid grid-cols-2 gap-4">
+                    {/* Logística */}
+                    <section className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-1">Instructor Principal *</label>
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Instructor</label>
                                 {instructors.length > 0 ? (
-                                    <PremiumSelect value={instructorName} onChange={handleInstructorChange} className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all appearance-none">
-                                        {instructors.map(inst => (
-                                            <option key={inst.id} value={inst.name}>{inst.name}</option>
+                                    <PremiumSelect
+                                        value={instructorName}
+                                        onChange={handleInstructorChange}
+                                        className="w-full px-3.5 py-2.5 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/15 outline-none"
+                                    >
+                                        {instructors.map((inst) => (
+                                            <option key={inst.name} value={inst.name}>
+                                                {inst.name}{inst.degree ? ` (${inst.degree})` : ''}
+                                            </option>
                                         ))}
                                     </PremiumSelect>
                                 ) : (
-                                    <input type="text" disabled value="Sin instructores (Crea en Taekwondo > Instructores)" className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-500 outline-none" />
+                                    <input
+                                        type="text"
+                                        value={instructorName}
+                                        onChange={(e) => setInstructorName(e.target.value)}
+                                        placeholder="Nombre del instructor"
+                                        className={INPUT_CLASS}
+                                    />
                                 )}
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-1">Grado Instructor</label>
-                                <input type="text" disabled value={instructorDegree} placeholder="Se autocompleta" className="w-full p-3 bg-gray-100 border border-gray-200 rounded-xl outline-none text-gray-500 font-medium" />
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5 flex items-center gap-1">
+                                    <FiUsers className="text-[var(--theme-primary)]" /> Cupos máximos
+                                </label>
+                                <input
+                                    type="number"
+                                    min={1}
+                                    value={capacity}
+                                    onChange={(e) => setCapacity(Number(e.target.value) || 1)}
+                                    className={INPUT_CLASS}
+                                />
                             </div>
                         </div>
-                    </section>
 
-                    {/* 4. Horario Semanal */}
-                    <section className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                        <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
-                            <FiClock className="text-[var(--theme-primary)]" /> Plantilla de Horario
-                        </h3>
-                        
-                        <div className="mb-5">
-                            <label className="block text-sm font-semibold text-gray-700 mb-2">Seleccionar Horario</label>
-                            {templates.length > 0 ? (
-                                <PremiumSelect 
-                                    value={scheduleTemplateId} 
-                                    onChange={e => setScheduleTemplateId(e.target.value)} 
-                                    className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all appearance-none"
-                                >
-                                    {templates.map(t => (
-                                        <option key={t.id} value={t.id}>{t.name}</option>
-                                    ))}
-                                </PremiumSelect>
-                            ) : (
-                                <div className="p-4 bg-red-50 text-[var(--theme-primary)] rounded-xl text-sm">
-                                    No hay plantillas de horarios creadas. Puedes crear una desde la pestaña "Horarios".
-                                </div>
-                            )}
-                        </div>
-
-                        {selectedTemplateInfo && (
-                            <div className="p-4 bg-gray-50 border border-gray-200 rounded-xl space-y-2">
-                                <div className="flex text-sm">
-                                    <span className="font-bold text-gray-600 w-20">Días:</span>
-                                    <span className="text-gray-800">{selectedTemplateInfo.daysOfWeek.join(', ')}</span>
-                                </div>
-                                <div className="flex text-sm">
-                                    <span className="font-bold text-gray-600 w-20">Horario:</span>
-                                    <span className="text-gray-800">
-                                        {selectedTemplateInfo.startTime.slice(0,5)} - {selectedTemplateInfo.endTime.slice(0,5)}
-                                    </span>
-                                </div>
-                            </div>
-                        )}
-                    </section>
-
-                    {/* 5. Capacidad */}
-                    <section className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                        <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
-                            <FiUsers className="text-[var(--theme-primary)]" /> Capacidad
-                        </h3>
-                        
-                        <div className="mb-4">
-                            <label className="block text-sm font-semibold text-gray-700 mb-1">Capacidad Máxima</label>
-                            <input type="number" value={capacity} onChange={e => setCapacity(Number(e.target.value))} className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 outline-none transition-all" />
+                        <div>
+                            <label className="block text-xs font-semibold text-gray-700 mb-1.5 flex items-center gap-1">
+                                <FiMapPin className="text-[var(--theme-primary)]" /> Ubicación / Área
+                            </label>
+                            <input
+                                type="text"
+                                value={location}
+                                onChange={(e) => setLocation(e.target.value)}
+                                placeholder="Dojo Central"
+                                className={INPUT_CLASS}
+                            />
                         </div>
                     </section>
-                    
-                    {/* Padding bottom para el scroll */}
-                    <div className="h-10"></div>
-                </div>
+                </form>
 
-                {/* Footer / Actions */}
-                <div className="p-6 border-t border-gray-100 bg-white flex justify-end gap-3 z-10 sticky bottom-0">
-                    <button 
+                {/* Footer */}
+                <div className="px-6 py-4 border-t border-gray-100 bg-white flex justify-end gap-3 shrink-0">
+                    <button
+                        type="button"
                         onClick={onClose}
-                        className="px-6 py-2.5 rounded-xl font-bold text-gray-500 hover:bg-gray-100 transition-colors"
+                        disabled={isSubmitting}
+                        className="px-5 py-2.5 rounded-xl text-sm font-semibold text-gray-500 hover:bg-gray-100 transition-colors"
                     >
                         Cancelar
                     </button>
-                    <button 
-                        onClick={handleSubmit}
+                    <button
+                        type="submit"
+                        form="create-schedule-form"
                         disabled={isSubmitting}
-                        className="px-8 py-2.5 rounded-xl font-bold text-white bg-[var(--theme-primary)] hover:bg-[var(--theme-primary-dark)] shadow-md shadow-red-600/20 transition-all disabled:opacity-50"
+                        className="px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-[var(--theme-primary)] to-[var(--theme-primary-dark)] hover:brightness-110 shadow-sm transition-all disabled:opacity-50"
                     >
-                        {isSubmitting ? 'Creando...' : 'Crear Clase'}
+                        {isSubmitting ? 'Guardando...' : (scheduleToEdit ? 'Guardar Cambios' : 'Guardar Horario')}
                     </button>
                 </div>
-                
             </div>
-            
-            {/* Some minimal inline CSS for the toggle since we are restricted with tailwind plugins */}
-            <style>{`
-                .toggle-checkbox:checked {
-                    right: 0;
-                    border-color: #e11d2a;
-                }
-                .toggle-checkbox:checked + .toggle-label {
-                    background-color: #e11d2a;
-                }
-                .toggle-checkbox {
-                    right: 20px;
-                    border-color: #e5e7eb;
-                    z-index: 1;
-                }
-                .toggle-label {
-                    background-color: #e5e7eb;
-                }
-                .animate-slide-in-right {
-                    animation: slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-                }
-                @keyframes slideInRight {
-                    from { transform: translateX(100%); }
-                    to { transform: translateX(0); }
-                }
-            `}</style>
         </div>
     );
 };

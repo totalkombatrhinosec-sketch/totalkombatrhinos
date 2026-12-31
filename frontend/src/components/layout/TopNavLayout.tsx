@@ -457,7 +457,7 @@ export const HudNavChassis: React.FC = () => (
 const navItems: Array<{ Icon: React.FC<NavIconProps>; label: string; path: string; module: ClubModule }> = [
     { Icon: DashboardIcon, label: 'Dashboard', path: '/club/dashboard', module: 'dashboard' },
     { Icon: StudentsIcon, label: 'Alumnos', path: '/club/students', module: 'students' },
-    { Icon: ClassesIcon, label: 'Clases', path: '/club/courses', module: 'classes' },
+    { Icon: ClassesIcon, label: 'Horarios', path: '/club/courses', module: 'classes' },
     { Icon: AttendanceIcon, label: 'Asistencia', path: '/club/attendance', module: 'attendance' },
     { Icon: TaekwondoBeltIcon, label: 'Taekwondo', path: '/club/taekwondo', module: 'taekwondo' },
     { Icon: FinanceIcon, label: 'Finanzas', path: '/club/payments', module: 'payments' },

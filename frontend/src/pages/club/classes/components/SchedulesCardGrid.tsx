@@ -26,6 +26,28 @@ const getDaysList = (cls: any): string[] => {
     return [];
 };
 
+const getStartMinutes = (cls: any): number => {
+    const raw = cls?.scheduleTemplate?.startTime
+        ?? (Array.isArray(cls?.schedules) && cls.schedules.length > 0 ? cls.schedules[0]?.startTime : undefined);
+    if (!raw) return Number.POSITIVE_INFINITY;
+    const parts = String(raw).slice(0, 5).split(':');
+    const h = parseInt(parts[0], 10);
+    const m = parseInt(parts[1] || '0', 10);
+    if (Number.isNaN(h) || Number.isNaN(m)) return Number.POSITIVE_INFINITY;
+    return h * 60 + m;
+};
+
+const getEndMinutes = (cls: any): number => {
+    const raw = cls?.scheduleTemplate?.endTime
+        ?? (Array.isArray(cls?.schedules) && cls.schedules.length > 0 ? cls.schedules[0]?.endTime : undefined);
+    if (!raw) return Number.POSITIVE_INFINITY;
+    const parts = String(raw).slice(0, 5).split(':');
+    const h = parseInt(parts[0], 10);
+    const m = parseInt(parts[1] || '0', 10);
+    if (Number.isNaN(h) || Number.isNaN(m)) return Number.POSITIVE_INFINITY;
+    return h * 60 + m;
+};
+
 const getTimeRange = (cls: any): string => {
     const tpl = cls?.scheduleTemplate;
     if (tpl?.startTime && tpl?.endTime) {
@@ -105,9 +127,17 @@ export const SchedulesCardGrid: React.FC<SchedulesCardGridProps> = ({
         );
     }
 
+    const sortedSchedules = [...schedules].sort((a, b) => {
+        const startDiff = getStartMinutes(a) - getStartMinutes(b);
+        if (startDiff !== 0) return startDiff;
+        const endDiff = getEndMinutes(a) - getEndMinutes(b);
+        if (endDiff !== 0) return endDiff;
+        return (a.name || '').localeCompare(b.name || '', 'es');
+    });
+
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {schedules.map((item) => {
+            {sortedSchedules.map((item) => {
                 const days = getDaysList(item);
                 const timeRange = getTimeRange(item);
                 const enrolled = Number(item.enrolled ?? 0);

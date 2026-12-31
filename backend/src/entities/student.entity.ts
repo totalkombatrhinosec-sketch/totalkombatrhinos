@@ -11,6 +11,7 @@ export enum StudentStatus {
 @Entity('students')
 @Index(['clubId'])
 @Index(['clubId', 'status'])
+@Index(['clubId', 'cedula'])
 @Index(['beltLevel'])
 @Index(['createdAt'])
 @Index(['deletedAt'])
@@ -34,6 +35,9 @@ export class Student {
 
     @Column({ unique: true, nullable: true }) // nullable true temporalmente para no romper datos existentes
     customId: string;
+
+    @Column({ type: 'varchar', length: 20, nullable: true })
+    cedula: string | null;
 
     @Column({ nullable: true })
     gender: string;
@@ -61,7 +65,7 @@ export class Student {
     status: StudentStatus;
 
     @Column({ type: 'date', nullable: true })
-    birthDate: Date;
+    birthDate: Date | null;
 
     @CreateDateColumn()
     createdAt: Date;

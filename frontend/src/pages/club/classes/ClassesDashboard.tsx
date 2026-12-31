@@ -6,13 +6,16 @@ import { ClassesFilterBar, type ClassFilters } from './components/ClassesFilterB
 import { SchedulesCardGrid } from './components/SchedulesCardGrid';
 import { ClassFormModal } from './components/ClassFormModal';
 import { ClassesCalendarView } from './views/ClassesCalendarView';
-import { FiDownload, FiPlus } from 'react-icons/fi';
+import { FiPrinter, FiPlus } from 'react-icons/fi';
 import { classesService, ClassGroup } from '../../../services/classes.service';
 import { SkeletonMetricCard } from '../../../components/ui';
 import { useUrlTab } from '../../../hooks/useUrlTab';
+import { useClubStore } from '../../../store/club.store';
+import { generateSchedulesPdf, type SchedulePdfMode } from '../../../utils/schedulesPdf';
 import Swal from 'sweetalert2';
 
 const ClassesDashboard: React.FC = () => {
+    const clubName = useClubStore((s) => s.clubDetails?.name) || 'Academia de Taekwondo';
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [scheduleToEdit, setScheduleToEdit] = useState<ClassGroup | null>(null);
     const [activeTab, setActiveTab] = useUrlTab<'todas' | 'calendario'>('todas', ['todas', 'calendario']);
@@ -90,24 +93,37 @@ const ClassesDashboard: React.FC = () => {
         }
     };
 
-    const handleExport = () => {
-        if (filteredClasses.length === 0) {
-            Swal.fire('Sin datos', 'No hay horarios para exportar.', 'info');
+    const handlePrintPdf = async () => {
+        const list = activeTab === 'calendario' ? classes : filteredClasses;
+        if (list.length === 0) {
+            Swal.fire('Sin datos', 'No hay horarios para imprimir.', 'info');
             return;
         }
-        const header = 'Nombre,Nivel,Instructor,Ubicación,Capacidad,Inscritos,Estado\n';
-        const body = filteredClasses
-            .map(c => `"${c.name}","${c.level || ''}","${c.instructorName || ''}","${c.location || ''}",${c.capacity},${c.enrolled ?? 0},"${c.status}"`)
-            .join('\n');
-        const blob = new Blob([header + body], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.setAttribute('download', 'horarios_club.csv');
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
+
+        const result = await Swal.fire({
+            title: 'Imprimir Horarios (PDF)',
+            text: 'Elige el formato que deseas generar en A4 horizontal:',
+            icon: 'question',
+            showCancelButton: true,
+            showDenyButton: true,
+            confirmButtonText: 'Cartelera Semanal',
+            denyButtonText: 'Tabla Cronológica',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: '#9f121f',
+            denyButtonColor: '#1f2937',
+        });
+
+        let mode: SchedulePdfMode | null = null;
+        if (result.isConfirmed) mode = 'weekly';
+        else if (result.isDenied) mode = 'table';
+        if (!mode) return;
+
+        generateSchedulesPdf({
+            schedules: list,
+            mode,
+            clubName,
+            filters: activeTab === 'calendario' ? undefined : filters,
+        });
     };
 
     return (
@@ -125,11 +141,11 @@ const ClassesDashboard: React.FC = () => {
 
                     <div className="flex flex-wrap items-center gap-3">
                         <button
-                            onClick={handleExport}
+                            onClick={handlePrintPdf}
                             className="bg-white border border-gray-200 hover:border-[var(--theme-gold)]/70 hover:bg-amber-50/30 text-gray-700 px-4 py-2.5 rounded-xl flex items-center gap-2 text-sm font-semibold transition-all shadow-sm"
                         >
-                            <FiDownload className="text-[var(--theme-primary)]" />
-                            <span>Exportar</span>
+                            <FiPrinter className="text-[var(--theme-primary)]" />
+                            <span>Imprimir PDF</span>
                         </button>
 
                         <button

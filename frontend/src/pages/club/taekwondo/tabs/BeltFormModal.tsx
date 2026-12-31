@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { FiX, FiAward, FiInfo } from 'react-icons/fi';
 import type { Belt } from '../../../../services/belts.service';
 import { PremiumSelect } from '../../../../components/ui/PremiumSelect';
+import { formatBeltName } from '../../../../utils/formatters';
 
 interface BeltFormModalProps {
     isOpen: boolean;
@@ -10,12 +11,6 @@ interface BeltFormModalProps {
     onDelete?: () => Promise<void>;
     beltToEdit?: Belt | null;
 }
-
-const formatBeltName = (name: string): string =>
-    name
-        .trim()
-        .toLowerCase()
-        .replace(/(^|[\s/-])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase());
 
 export const BeltFormModal: React.FC<BeltFormModalProps> = ({ isOpen, onClose, onSubmit, onDelete, beltToEdit }) => {
     const [formData, setFormData] = useState({

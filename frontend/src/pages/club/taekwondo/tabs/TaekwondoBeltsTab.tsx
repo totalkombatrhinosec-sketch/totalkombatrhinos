@@ -8,13 +8,8 @@ import { studentsService } from '../../../../services/students.service';
 import { taekwondoService } from '../../../../services/taekwondo.service';
 import { BeltIcon } from '../../../../components/ui';
 import { BeltFormModal } from './BeltFormModal';
+import { formatBeltName } from '../../../../utils/formatters';
 import Swal from 'sweetalert2';
-
-const formatBeltName = (name: string): string =>
-    name
-        .trim()
-        .toLowerCase()
-        .replace(/(^|[\s/-])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase());
 
 export const TaekwondoBeltsTab: React.FC = () => {
     const navigate = useNavigate();

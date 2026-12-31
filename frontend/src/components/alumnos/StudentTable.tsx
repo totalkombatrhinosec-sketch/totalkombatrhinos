@@ -1,6 +1,7 @@
 import React from 'react';
 import { FiEye, FiUser } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
+import { formatDisplayEmail, toEcuadorWhatsAppNumber } from '../../utils/formatters';
 import { Link } from 'react-router-dom';
 import { differenceInYears } from 'date-fns';
 import Swal from 'sweetalert2';
@@ -134,7 +135,7 @@ export const StudentTable: React.FC<StudentTableProps> = ({
                                 const beltKey = (student.beltLevel || 'blanco').toLowerCase();
                                 const beltColor = BELT_COLORS[beltKey] || 'bg-gray-200';
                                 const fullName = `${student.firstName ?? student.user?.firstName ?? ''} ${student.lastName ?? student.user?.lastName ?? ''}`.trim();
-                                const email = student.email ?? student.user?.email ?? '—';
+                                const email = formatDisplayEmail(student.email ?? student.user?.email);
                                 const calculatedAge = student.birthDate ? differenceInYears(new Date(), new Date(student.birthDate)) : null;
                                 const age = calculatedAge !== null ? `${calculatedAge} años` : '—';
 
@@ -183,10 +184,10 @@ export const StudentTable: React.FC<StudentTableProps> = ({
                                         <td className="p-4 text-center">
                                             <div className="inline-flex items-center justify-center gap-2">
                                                 {(() => {
-                                                    const cleanPhone = (student.phone || '').replace(/\D/g, '');
-                                                    return cleanPhone ? (
+                                                    const waPhone = toEcuadorWhatsAppNumber(student.phone);
+                                                    return waPhone ? (
                                                         <a
-                                                            href={`https://wa.me/${cleanPhone}`}
+                                                            href={`https://wa.me/${waPhone}`}
                                                             target="_blank"
                                                             rel="noopener noreferrer"
                                                             title={`Abrir WhatsApp (${student.phone})`}

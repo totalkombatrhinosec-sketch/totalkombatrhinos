@@ -12,16 +12,20 @@ export class CreateStudentDto {
     lastName: string;
 
     @IsEmail()
-    @IsNotEmpty()
-    email: string;
+    @IsOptional()
+    email?: string;
 
     @IsString()
-    @IsNotEmpty()
-    beltLevel: string;
+    @IsOptional()
+    cedula?: string;
+
+    @IsString()
+    @IsOptional()
+    beltLevel?: string;
 
     @IsDateString()
-    @IsNotEmpty()
-    birthDate: string;
+    @IsOptional()
+    birthDate?: string;
 
     @IsDateString()
     @IsOptional()
@@ -57,6 +61,10 @@ export class UpdateStudentDto {
     @IsEmail()
     @IsOptional()
     email?: string;
+
+    @IsString()
+    @IsOptional()
+    cedula?: string;
 
     @IsString()
     @IsOptional()

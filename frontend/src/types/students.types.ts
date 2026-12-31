@@ -34,6 +34,7 @@ export interface Student {
     gender?: string;
     address?: string;
     customId?: string;
+    cedula?: string | null;
     createdAt?: string;
 }
 

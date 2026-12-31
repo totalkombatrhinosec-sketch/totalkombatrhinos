@@ -6,6 +6,11 @@ import { classesService, type ClassGroup } from '../../services/classes.service'
 import Swal from 'sweetalert2';
 import type { Student } from '../../types/students.types';
 import { PremiumSelect } from '../ui/PremiumSelect';
+import {
+    formatBeltName,
+    isPlaceholderEmail,
+    sanitizeLocalPhone,
+} from '../../utils/formatters';
 
 const API_BASE = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000/api' : '/api')).replace(/\/api\/?$/, '');
 
@@ -61,6 +66,7 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({ isOpen, onCl
     const [formData, setFormData] = useState({
         firstName: '',
         lastName: '',
+        cedula: '',
         email: '',
         beltLevel: 'Blanco',
         birthDate: '',
@@ -103,14 +109,16 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({ isOpen, onCl
         setPhotoFile(null);
         setSelectedClassIds([]);
         if (studentToEdit) {
+            const existingEmail = studentToEdit.email || studentToEdit.user?.email || '';
             setPhotoPreview(resolvePhotoUrl(studentToEdit.profileImage || studentToEdit.user?.profileImage));
             setFormData({
                 firstName: studentToEdit.firstName || studentToEdit.user?.firstName || '',
                 lastName: studentToEdit.lastName || studentToEdit.user?.lastName || '',
-                email: studentToEdit.email || studentToEdit.user?.email || '',
-                beltLevel: studentToEdit.beltLevel || 'Blanco',
+                cedula: studentToEdit.cedula || '',
+                email: isPlaceholderEmail(existingEmail) ? '' : existingEmail,
+                beltLevel: formatBeltName(studentToEdit.beltLevel || 'Blanco'),
                 birthDate: studentToEdit.birthDate ? new Date(studentToEdit.birthDate).toISOString().split('T')[0] : '',
-                phone: studentToEdit.phone || '',
+                phone: sanitizeLocalPhone(studentToEdit.phone),
                 gender: studentToEdit.gender || 'Masculino',
                 address: studentToEdit.address || ''
             });
@@ -119,8 +127,9 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({ isOpen, onCl
             setFormData({
                 firstName: '',
                 lastName: '',
+                cedula: '',
                 email: '',
-                beltLevel: belts.length > 0 ? belts[0].name : 'Blanco',
+                beltLevel: belts.length > 0 ? formatBeltName(belts[0].name) : 'Blanco',
                 birthDate: '',
                 phone: '',
                 gender: 'Masculino',
@@ -132,10 +141,16 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({ isOpen, onCl
     if (!isOpen) return null;
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-        setFormData({
-            ...formData,
-            [e.target.name]: e.target.value
-        });
+        const { name, value } = e.target;
+        if (name === 'phone') {
+            setFormData(prev => ({ ...prev, phone: sanitizeLocalPhone(value) }));
+            return;
+        }
+        if (name === 'cedula') {
+            setFormData(prev => ({ ...prev, cedula: value.replace(/\D/g, '').slice(0, 10) }));
+            return;
+        }
+        setFormData(prev => ({ ...prev, [name]: value }));
     };
 
     const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -146,23 +161,37 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({ isOpen, onCl
     };
 
     const toggleClassSelection = (classId: string) => {
-        setSelectedClassIds(prev =>
-            prev.includes(classId) ? prev.filter(id => id !== classId) : [...prev, classId]
-        );
+        setSelectedClassIds(prev => (prev[0] === classId ? [] : [classId]));
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsLoading(true);
         try {
+            const payload: Record<string, any> = {
+                firstName: formData.firstName.trim(),
+                lastName: formData.lastName.trim(),
+                beltLevel: formatBeltName(formData.beltLevel || 'Blanco'),
+                gender: formData.gender,
+                address: formData.address.trim() || undefined,
+                cedula: formData.cedula.trim() || undefined,
+                phone: sanitizeLocalPhone(formData.phone) || undefined,
+            };
+            if (formData.email.trim()) {
+                payload.email = formData.email.trim().toLowerCase();
+            }
+            if (formData.birthDate) {
+                payload.birthDate = formData.birthDate;
+            }
+
             if (studentToEdit) {
-                await studentsService.update(studentToEdit.id, formData);
+                await studentsService.update(studentToEdit.id, payload);
                 if (photoFile) {
                     await studentsService.uploadPhoto(studentToEdit.id, photoFile);
                 }
                 Swal.fire('¡Éxito!', 'Alumno actualizado correctamente', 'success');
             } else {
-                const created = await studentsService.create(formData);
+                const created = await studentsService.create(payload);
                 if (created?.id) {
                     if (photoFile) {
                         await studentsService.uploadPhoto(created.id, photoFile);
@@ -263,14 +292,14 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({ isOpen, onCl
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             <div>
-                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Nombre *</label>
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Nombres *</label>
                                 <input
                                     type="text"
                                     name="firstName"
                                     value={formData.firstName}
                                     onChange={handleChange}
                                     required
-                                    placeholder="Ej. Carlos"
+                                    placeholder="Ej. Carlos Andrés"
                                     className={INPUT_CLASS}
                                 />
                             </div>
@@ -282,37 +311,47 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({ isOpen, onCl
                                     value={formData.lastName}
                                     onChange={handleChange}
                                     required
-                                    placeholder="Ej. Pérez"
+                                    placeholder="Ej. Pérez López"
                                     className={INPUT_CLASS}
                                 />
                             </div>
                         </div>
 
-                        <div>
-                            <label className="block text-xs font-semibold text-gray-700 mb-1.5">Correo Electrónico *</label>
-                            <input
-                                type="email"
-                                name="email"
-                                value={formData.email}
-                                onChange={handleChange}
-                                required
-                                placeholder="alumno@ejemplo.com"
-                                className={INPUT_CLASS}
-                            />
-                            {!studentToEdit && (
-                                <p className="text-[11px] text-gray-400 mt-1">Se usará como acceso al portal del alumno.</p>
-                            )}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div>
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Número de Cédula (Opcional)</label>
+                                <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    maxLength={10}
+                                    name="cedula"
+                                    value={formData.cedula}
+                                    onChange={handleChange}
+                                    placeholder="Ej. 1712345678"
+                                    className={INPUT_CLASS}
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Correo Electrónico (Opcional)</label>
+                                <input
+                                    type="email"
+                                    name="email"
+                                    value={formData.email}
+                                    onChange={handleChange}
+                                    placeholder="alumno@ejemplo.com"
+                                    className={INPUT_CLASS}
+                                />
+                            </div>
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             <div>
-                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Fecha de Nacimiento *</label>
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Fecha de Nacimiento (Opcional)</label>
                                 <input
                                     type="date"
                                     name="birthDate"
                                     value={formData.birthDate}
                                     onChange={handleChange}
-                                    required
                                     className={INPUT_CLASS}
                                 />
                             </div>
@@ -344,9 +383,12 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({ isOpen, onCl
                                     className="w-full px-3.5 py-2.5 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/15 outline-none"
                                 >
                                     {belts.length > 0 ? (
-                                        belts.map(b => (
-                                            <option key={b.id} value={b.name}>{b.name}</option>
-                                        ))
+                                        belts.map(b => {
+                                            const formatted = formatBeltName(b.name);
+                                            return (
+                                                <option key={b.id} value={formatted}>{formatted}</option>
+                                            );
+                                        })
                                     ) : (
                                         <>
                                             <option value="Blanco">Blanco</option>
@@ -362,13 +404,16 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({ isOpen, onCl
                             <div>
                                 <label className="block text-xs font-semibold text-gray-700 mb-1.5">Teléfono (Opcional)</label>
                                 <input
-                                    type="text"
+                                    type="tel"
+                                    inputMode="numeric"
+                                    maxLength={10}
                                     name="phone"
                                     value={formData.phone}
                                     onChange={handleChange}
-                                    placeholder="+593 99 000 0000"
+                                    placeholder="Ej. 0997985449"
                                     className={INPUT_CLASS}
                                 />
+                                <p className="text-[11px] text-gray-400 mt-1">Sin código de país. Para WhatsApp se agrega +593 automáticamente.</p>
                             </div>
                         </div>
 
@@ -395,13 +440,17 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({ isOpen, onCl
                                         Horario (Opcional)
                                     </h3>
                                     <p className="text-[11px] text-gray-400 mt-0.5">
-                                        Puedes asignar uno o varios horarios ahora, o hacerlo después.
+                                        Puedes asignar un horario ahora, o hacerlo después.
                                     </p>
                                 </div>
                                 {selectedClassIds.length > 0 && (
-                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-[var(--theme-primary)] border border-red-100">
-                                        {selectedClassIds.length} {selectedClassIds.length === 1 ? 'seleccionado' : 'seleccionados'}
-                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedClassIds([])}
+                                        className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 hover:bg-gray-200 text-gray-600 transition-colors"
+                                    >
+                                        Quitar selección
+                                    </button>
                                 )}
                             </div>
 
@@ -450,7 +499,7 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({ isOpen, onCl
                                                             {enrolled}/{capacity}
                                                         </span>
                                                     )}
-                                                    <span className={`w-5 h-5 rounded-md flex items-center justify-center border transition-colors ${
+                                                    <span className={`w-5 h-5 rounded-full flex items-center justify-center border transition-colors ${
                                                         isSelected
                                                             ? 'bg-[var(--theme-primary)] border-[var(--theme-primary)] text-white'
                                                             : 'bg-white border-gray-300 text-transparent'

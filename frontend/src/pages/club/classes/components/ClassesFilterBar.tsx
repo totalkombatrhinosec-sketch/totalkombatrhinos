@@ -31,21 +31,21 @@ export const ClassesFilterBar: React.FC<ClassesFilterBarProps> = ({
     };
 
     return (
-        <div className="theme-card-luxury p-4 mb-6 flex flex-wrap items-center gap-4">
+        <div className="theme-card-luxury p-4 mb-6 flex flex-wrap items-end gap-4">
             <span className="pointer-events-none absolute top-0 left-0 h-[2px] w-24 bg-gradient-to-r from-[var(--theme-primary)] via-[var(--theme-gold)] to-transparent" aria-hidden="true" />
-            <div className="relative flex-grow md:max-w-xs">
+            <div className="relative flex-1 min-w-[220px]">
                 <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input
                     type="text"
                     value={filters.search}
                     onChange={(e) => update({ search: e.target.value })}
-                    placeholder="Buscar clase..."
+                    placeholder="Buscar horario..."
                     className="w-full pl-9 pr-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-[var(--theme-primary)] transition-colors"
                 />
             </div>
 
-            <div className="flex-grow flex flex-wrap gap-3">
-                <div className="flex flex-col gap-1 min-w-[120px]">
+            <div className="flex flex-wrap items-end gap-3 shrink-0 ml-auto">
+                <div className="flex flex-col gap-1 min-w-[130px]">
                     <span className="text-[10px] text-gray-500 font-semibold px-1">Día</span>
                     <PremiumSelect
                         value={filters.day}
@@ -62,7 +62,7 @@ export const ClassesFilterBar: React.FC<ClassesFilterBarProps> = ({
                     </PremiumSelect>
                 </div>
 
-                <div className="flex flex-col gap-1 min-w-[120px]">
+                <div className="flex flex-col gap-1 min-w-[130px]">
                     <span className="text-[10px] text-gray-500 font-semibold px-1">Nivel</span>
                     <PremiumSelect
                         value={filters.level}
@@ -70,14 +70,13 @@ export const ClassesFilterBar: React.FC<ClassesFilterBarProps> = ({
                         className="bg-white border border-gray-200 text-gray-700 text-sm rounded-xl focus:ring-[var(--theme-primary)] focus:border-[var(--theme-primary)] block w-full p-2"
                     >
                         <option value="Todos">Todos</option>
-                        <option value="Principiantes">Principiantes</option>
-                        <option value="Intermedios">Intermedios</option>
-                        <option value="Avanzados">Avanzados</option>
-                        <option value="Competición">Competición</option>
+                        <option value="Novato">Novato</option>
+                        <option value="Intermedio">Intermedio</option>
+                        <option value="Avanzado">Avanzado</option>
                     </PremiumSelect>
                 </div>
 
-                <div className="flex flex-col gap-1 min-w-[140px]">
+                <div className="flex flex-col gap-1 min-w-[150px]">
                     <span className="text-[10px] text-gray-500 font-semibold px-1">Instructor</span>
                     <PremiumSelect
                         value={filters.instructor}
@@ -90,12 +89,11 @@ export const ClassesFilterBar: React.FC<ClassesFilterBarProps> = ({
                         ))}
                     </PremiumSelect>
                 </div>
-            </div>
 
-            <div className="flex flex-col justify-end mt-5">
                 <button
+                    type="button"
                     onClick={handleReset}
-                    className="flex items-center gap-2 text-sm text-gray-500 hover:text-gray-800 font-medium px-2 py-2"
+                    className="flex items-center gap-2 text-sm text-gray-500 hover:text-gray-800 font-medium px-2 py-2 whitespace-nowrap"
                 >
                     <FiRefreshCw />
                     Limpiar filtros

@@ -53,49 +53,86 @@ const formatPersonName = (value: string): string =>
         .toLowerCase()
         .replace(/(^|\s)\S/g, (char) => char.toUpperCase());
 
+const formatBeltName = (value: string): string =>
+    value
+        .trim()
+        .toLowerCase()
+        .replace(/(^|[\s/-])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase());
+
+const normalizeLocalPhone = (raw?: string | null): string | null => {
+    if (!raw) return null;
+    let digits = raw.replace(/\D/g, '');
+    if (!digits) return null;
+    if (digits.startsWith('593') && digits.length >= 11) {
+        digits = '0' + digits.slice(3);
+    }
+    return digits.slice(0, 10);
+};
+
+const normalizeCedula = (raw?: string | null): string | null => {
+    if (!raw) return null;
+    const digits = raw.replace(/\D/g, '').trim();
+    return digits || null;
+};
+
 export class StudentsService {
     private studentRepo = AppDataSource.getRepository(Student);
     private userRepo = AppDataSource.getRepository(User);
 
     async create(data: CreateStudentDto, clubId: string): Promise<Student> {
         return await AppDataSource.transaction(async (manager) => {
-            // 1. Check if email exists
-            const existingUser = await manager.findOne(User, { where: { email: data.email } });
-            if (existingUser) {
-                throw new AppError('User with this email already exists', 400);
+            const cleanCedula = normalizeCedula(data.cedula);
+            if (cleanCedula) {
+                const duplicateCedula = await manager.findOne(Student, {
+                    where: { cedula: cleanCedula, clubId },
+                });
+                if (duplicateCedula) {
+                    throw new AppError('Ya existe un alumno registrado con ese número de cédula.', 409);
+                }
             }
 
-            // 2. Create User
+            // 1. Generate customId first so we can safely create a unique placeholder email if omitted
+            const studentCount = await manager.count(Student, { where: { clubId } });
+            const customId = `ALU-${String(studentCount + 1).padStart(6, '0')}`;
+            const rawEmail = (data.email || '').trim().toLowerCase();
+            const resolvedEmail = rawEmail || `${customId.toLowerCase()}-${Date.now()}@sin-correo.local`;
+
+            // 2. Check if real email already exists
+            if (rawEmail) {
+                const existingUser = await manager.findOne(User, { where: { email: rawEmail } });
+                if (existingUser) {
+                    throw new AppError('Ya existe un usuario registrado con ese correo electrónico.', 400);
+                }
+            }
+
+            // 3. Create User
             const salt = await bcrypt.genSalt(10);
             const hashedPassword = await bcrypt.hash(data.password || 'Taekwondo123!', salt);
 
             const newUser = manager.create(User, {
-                email: data.email,
+                email: resolvedEmail,
                 password: hashedPassword,
                 firstName: formatPersonName(data.firstName),
                 lastName: formatPersonName(data.lastName),
                 role: UserRole.STUDENT_PARENT,
-                clubId: clubId, // Assign to club
-                isVerified: true // Auto verify for now
+                clubId: clubId,
+                isVerified: true
             });
             const savedUser = await manager.save(newUser);
-
-            // 3. Generate customId
-            const studentCount = await manager.count(Student, { where: { clubId } });
-            const customId = `ALU-${String(studentCount + 1).padStart(6, '0')}`;
 
             // 4. Create Student
             const newStudent = manager.create(Student, {
                 userId: savedUser.id,
                 clubId: clubId,
-                beltLevel: data.beltLevel,
-                birthDate: new Date(data.birthDate),
+                beltLevel: formatBeltName(data.beltLevel || 'Blanco'),
+                birthDate: data.birthDate ? new Date(data.birthDate) : null,
                 joinDate: data.joinDate ? new Date(data.joinDate) : new Date(),
                 status: StudentStatus.ACTIVE,
                 points: 0,
                 customId: customId,
+                cedula: cleanCedula,
                 gender: data.gender,
-                phone: data.phone,
+                phone: normalizeLocalPhone(data.phone) ?? undefined,
                 address: data.address
             });
             const savedStudent = await manager.save(newStudent);
@@ -113,27 +150,42 @@ export class StudentsService {
         });
         if (!student) throw new AppError('Student not found', 404);
 
+        if (data.cedula !== undefined) {
+            const cleanCedula = normalizeCedula(data.cedula);
+            if (cleanCedula && cleanCedula !== student.cedula) {
+                const duplicateCedula = await this.studentRepo.findOne({
+                    where: { cedula: cleanCedula, clubId },
+                });
+                if (duplicateCedula && duplicateCedula.id !== student.id) {
+                    throw new AppError('Ya existe otro alumno registrado con ese número de cédula.', 409);
+                }
+            }
+            student.cedula = cleanCedula;
+        }
+
         // Update User info if present
         if (data.firstName !== undefined || data.lastName !== undefined || data.email !== undefined) {
             if (data.firstName !== undefined) student.user.firstName = formatPersonName(data.firstName);
             if (data.lastName !== undefined) student.user.lastName = formatPersonName(data.lastName);
             if (data.email !== undefined) {
-                // Check if email is being changed and is already taken
-                if (data.email !== student.user.email) {
-                    const existingUser = await this.userRepo.findOne({ where: { email: data.email } });
-                    if (existingUser) throw new AppError('Email is already in use by another user', 400);
+                const cleanEmail = data.email.trim().toLowerCase();
+                if (cleanEmail && cleanEmail !== student.user.email) {
+                    const existingUser = await this.userRepo.findOne({ where: { email: cleanEmail } });
+                    if (existingUser) throw new AppError('El correo electrónico ya está en uso por otro usuario.', 400);
+                    student.user.email = cleanEmail;
                 }
-                student.user.email = data.email;
             }
             await this.userRepo.save(student.user);
         }
 
         // Update Student info
-        if (data.birthDate !== undefined) student.birthDate = new Date(data.birthDate);
-        if (data.phone !== undefined) student.phone = data.phone;
+        if (data.birthDate !== undefined) {
+            student.birthDate = data.birthDate ? new Date(data.birthDate) : null;
+        }
+        if (data.phone !== undefined) student.phone = normalizeLocalPhone(data.phone) ?? '';
         if (data.address !== undefined) student.address = data.address;
         if (data.gender !== undefined) student.gender = data.gender;
-        if (data.beltLevel !== undefined) student.beltLevel = data.beltLevel;
+        if (data.beltLevel !== undefined) student.beltLevel = formatBeltName(data.beltLevel);
 
         return await this.studentRepo.save(student);
     }
@@ -147,7 +199,8 @@ export class StudentsService {
             query.andWhere(new Brackets(qb => {
                 qb.where(sqlLikeInsensitive('user.firstName', 'search'), { search: `%${search}%` })
                     .orWhere(sqlLikeInsensitive('user.lastName', 'search'), { search: `%${search}%` })
-                    .orWhere(sqlLikeInsensitive('user.email', 'search'), { search: `%${search}%` });
+                    .orWhere(sqlLikeInsensitive('user.email', 'search'), { search: `%${search}%` })
+                    .orWhere(sqlLikeInsensitive('student.cedula', 'search'), { search: `%${search}%` });
             }));
         }
 
@@ -177,6 +230,7 @@ export class StudentsService {
                 joinDate: s.joinDate,
                 birthDate: s.birthDate,
                 customId: s.customId,
+                cedula: s.cedula,
                 gender: s.gender,
                 phone: s.phone,
                 address: s.address,

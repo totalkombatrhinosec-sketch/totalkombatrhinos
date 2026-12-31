@@ -275,17 +275,16 @@ export const ClassesCalendarView: React.FC<Props> = ({ classes }) => {
                                                 <div
                                                     key={evt.id}
                                                     onClick={() => navigate(`/club/courses/${evt.classId}`)}
-                                                    className={`absolute left-1 right-1 p-2 rounded-lg border-l-4 shadow-sm cursor-pointer hover:shadow-md transition-shadow group overflow-hidden ${evt.color}`}
+                                                    className={`absolute left-1 right-1 px-2 py-1.5 rounded-lg border-l-4 shadow-sm cursor-pointer hover:shadow-md transition-shadow group overflow-hidden flex flex-col justify-between ${evt.color}`}
                                                     style={{ top: `${topOffset + 2}px`, height: `${height - 4}px` }}
                                                 >
-                                                    <div className="flex justify-between items-start mb-1">
-                                                        <h4 className="font-bold text-xs truncate pr-2">{evt.title}</h4>
+                                                    <div className="flex justify-between items-center gap-1.5 min-w-0">
+                                                        <h4 className="font-bold text-[11px] leading-tight truncate">{evt.title}</h4>
                                                         <span className="text-[9px] font-black opacity-60 shrink-0">{evt.time}</span>
                                                     </div>
-                                                    <p className="text-[10px] opacity-75 mb-1">{evt.level}</p>
-
-                                                    <div className="flex gap-2 text-[10px] font-medium opacity-70 mt-auto absolute bottom-2 left-2">
-                                                        <span className="flex items-center gap-0.5"><FiUsers /> {evt.enrolled}</span>
+                                                    <div className="flex items-center justify-between gap-2 text-[10px] leading-tight opacity-75 min-w-0">
+                                                        <span className="truncate">{evt.level}</span>
+                                                        <span className="flex items-center gap-1 font-semibold shrink-0"><FiUsers className="text-[10px]" /> {evt.enrolled}</span>
                                                     </div>
 
                                                     {/* Hover Actions */}

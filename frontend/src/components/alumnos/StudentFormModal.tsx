@@ -319,7 +319,7 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({ isOpen, onCl
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             <div>
-                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Número de Cédula (Opcional)</label>
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Número de Cédula *</label>
                                 <input
                                     type="text"
                                     inputMode="numeric"
@@ -327,17 +327,19 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({ isOpen, onCl
                                     name="cedula"
                                     value={formData.cedula}
                                     onChange={handleChange}
+                                    required={!studentToEdit}
                                     placeholder="Ej. 1712345678"
                                     className={INPUT_CLASS}
                                 />
                             </div>
                             <div>
-                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Correo Electrónico (Opcional)</label>
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Correo Electrónico *</label>
                                 <input
                                     type="email"
                                     name="email"
                                     value={formData.email}
                                     onChange={handleChange}
+                                    required
                                     placeholder="alumno@ejemplo.com"
                                     className={INPUT_CLASS}
                                 />

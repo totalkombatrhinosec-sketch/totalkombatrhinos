@@ -1,5 +1,5 @@
 
-import { IsString, IsNotEmpty, IsOptional, IsEnum, IsBoolean, IsEmail, IsNumber } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsEnum, IsBoolean, IsEmail, IsNumber, IsInt, Min, Max } from 'class-validator';
 import { PlanType } from '../../entities/club.entity';
 
 export class CreateClubDto {
@@ -60,6 +60,12 @@ export class UpdateClubDto {
     @IsNumber()
     @IsOptional()
     enrollmentFee?: number;
+
+    @IsInt()
+    @Min(0)
+    @Max(120)
+    @IsOptional()
+    lateToleranceMinutes?: number;
 
     @IsString()
     @IsOptional()

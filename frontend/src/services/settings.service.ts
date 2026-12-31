@@ -22,6 +22,7 @@ export const settingsService = {
         logoUrl?: string;
         monthlyFee?: number;
         enrollmentFee?: number;
+        lateToleranceMinutes?: number;
         payphoneStoreId?: string;
         payphoneToken?: string;
     }): Promise<any> => {

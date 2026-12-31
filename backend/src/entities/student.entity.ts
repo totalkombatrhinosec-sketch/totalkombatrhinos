@@ -11,7 +11,7 @@ export enum StudentStatus {
 @Entity('students')
 @Index(['clubId'])
 @Index(['clubId', 'status'])
-@Index(['clubId', 'cedula'])
+@Index(['clubId', 'cedula'], { unique: true, where: '"cedula" IS NOT NULL' })
 @Index(['beltLevel'])
 @Index(['createdAt'])
 @Index(['deletedAt'])

@@ -82,35 +82,35 @@ export class StudentsService {
     async create(data: CreateStudentDto, clubId: string): Promise<Student> {
         return await AppDataSource.transaction(async (manager) => {
             const cleanCedula = normalizeCedula(data.cedula);
-            if (cleanCedula) {
-                const duplicateCedula = await manager.findOne(Student, {
-                    where: { cedula: cleanCedula, clubId },
-                });
-                if (duplicateCedula) {
-                    throw new AppError('Ya existe un alumno registrado con ese número de cédula.', 409);
-                }
+            if (!cleanCedula) {
+                throw new AppError('El número de cédula es obligatorio.', 400);
+            }
+            const duplicateCedula = await manager.findOne(Student, {
+                where: { cedula: cleanCedula, clubId },
+            });
+            if (duplicateCedula) {
+                throw new AppError('Ya existe un alumno registrado con ese número de cédula.', 409);
             }
 
-            // 1. Generate customId first so we can safely create a unique placeholder email if omitted
+            const cleanEmail = (data.email || '').trim().toLowerCase();
+            if (!cleanEmail) {
+                throw new AppError('El correo electrónico es obligatorio.', 400);
+            }
+            const existingUser = await manager.findOne(User, { where: { email: cleanEmail } });
+            if (existingUser) {
+                throw new AppError('Ya existe un usuario registrado con ese correo electrónico.', 400);
+            }
+
+            // 1. Generate customId
             const studentCount = await manager.count(Student, { where: { clubId } });
             const customId = `ALU-${String(studentCount + 1).padStart(6, '0')}`;
-            const rawEmail = (data.email || '').trim().toLowerCase();
-            const resolvedEmail = rawEmail || `${customId.toLowerCase()}-${Date.now()}@sin-correo.local`;
 
-            // 2. Check if real email already exists
-            if (rawEmail) {
-                const existingUser = await manager.findOne(User, { where: { email: rawEmail } });
-                if (existingUser) {
-                    throw new AppError('Ya existe un usuario registrado con ese correo electrónico.', 400);
-                }
-            }
-
-            // 3. Create User
+            // 2. Create User
             const salt = await bcrypt.genSalt(10);
             const hashedPassword = await bcrypt.hash(data.password || 'Taekwondo123!', salt);
 
             const newUser = manager.create(User, {
-                email: resolvedEmail,
+                email: cleanEmail,
                 password: hashedPassword,
                 firstName: formatPersonName(data.firstName),
                 lastName: formatPersonName(data.lastName),

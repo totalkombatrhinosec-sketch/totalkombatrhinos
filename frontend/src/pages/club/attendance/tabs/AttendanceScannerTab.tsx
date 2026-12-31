@@ -6,6 +6,7 @@ import { studentsService } from '../../../../services/students.service';
 import { classesService, type ClassGroup } from '../../../../services/classes.service';
 import { attendanceService } from '../../../../services/attendance.service';
 import { AttendanceStatus } from '../../../../types/attendance.types';
+import { useClubStore } from '../../../../store/club.store';
 import {
     formatMinutesCountdown,
     getLiveSession,
@@ -28,6 +29,18 @@ interface RecentScan {
 }
 
 export const AttendanceScannerTab: React.FC = () => {
+    const clubDetails = useClubStore((s) => s.clubDetails);
+    const fetchClubDetails = useClubStore((s) => s.fetchClubDetails);
+    const lateToleranceMinutes =
+        typeof clubDetails?.lateToleranceMinutes === 'number' ? clubDetails.lateToleranceMinutes : 15;
+    const lateToleranceRef = useRef(lateToleranceMinutes);
+    useEffect(() => { lateToleranceRef.current = lateToleranceMinutes; }, [lateToleranceMinutes]);
+    useEffect(() => {
+        if (clubDetails?.lateToleranceMinutes === undefined) {
+            fetchClubDetails();
+        }
+    }, [clubDetails?.lateToleranceMinutes, fetchClubDetails]);
+
     const [scanState, setScanState] = useState<ScanState>('idle');
     const [scannedStudent, setScannedStudent] = useState<any>(null);
     const [lastRegisteredStatus, setLastRegisteredStatus] = useState<AttendanceStatus>(AttendanceStatus.PRESENT);
@@ -178,9 +191,9 @@ export const AttendanceScannerTab: React.FC = () => {
                 return;
             }
 
-            // Decide PRESENT vs LATE (> 15 min after class startTime)
+            // Decide PRESENT vs LATE (> configured toleranceMinutes after class startTime)
             const nowMins = currentNow.getHours() * 60 + currentNow.getMinutes();
-            const isLate = nowMins > activeClass.startMinutes + 15;
+            const isLate = nowMins > activeClass.startMinutes + lateToleranceRef.current;
             const targetStatus = isLate ? AttendanceStatus.LATE : AttendanceStatus.PRESENT;
 
             const isInGroup = enrolledSet ? enrolledSet.has(student.id) : true;
@@ -348,6 +361,9 @@ export const AttendanceScannerTab: React.FC = () => {
                             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                             <span>{liveSession.name}</span>
                             <span className="text-emerald-700 font-semibold">· {liveSession.startTime}–{liveSession.endTime}</span>
+                            <span className="text-emerald-700/80 font-medium border-l border-emerald-200 pl-2">
+                                {lateToleranceMinutes === 0 ? 'Sin tolerancia' : `Tol. ${lateToleranceMinutes} min`}
+                            </span>
                         </div>
                     ) : classesError ? (
                         <button

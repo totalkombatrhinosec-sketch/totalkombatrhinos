@@ -46,6 +46,9 @@ export class Club {
     @Column('decimal', { precision: 10, scale: 2, default: 30 })
     enrollmentFee: number;
 
+    @Column({ type: 'int', default: 15 })
+    lateToleranceMinutes: number;
+
     @Column({ nullable: true })
     payphoneStoreId: string;
 

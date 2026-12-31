@@ -12,12 +12,12 @@ export class CreateStudentDto {
     lastName: string;
 
     @IsEmail()
-    @IsOptional()
-    email?: string;
+    @IsNotEmpty()
+    email: string;
 
     @IsString()
-    @IsOptional()
-    cedula?: string;
+    @IsNotEmpty()
+    cedula: string;
 
     @IsString()
     @IsOptional()

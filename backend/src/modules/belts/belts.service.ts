@@ -5,17 +5,20 @@ import { Student } from '../../entities/student.entity';
 import { CreateBeltDto, UpdateBeltDto } from './belts.dto';
 import { AppError } from '../../utils/app-error';
 
+const formatBeltName = (name: string): string =>
+    name
+        .trim()
+        .toLowerCase()
+        .replace(/(^|[\s/-])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase());
+
 export class BeltsService {
     private beltRepo = AppDataSource.getRepository(Belt);
     private studentRepo = AppDataSource.getRepository(Student);
 
     async create(data: CreateBeltDto, clubId: string): Promise<Belt> {
-        // Check if belt with same name or order exists in the club?
-        // It's allowed to have duplicates but maybe warn or unique constraint? 
-        // For now, allow but could add check.
-
         const belt = this.beltRepo.create({
             ...data,
+            name: data.name ? formatBeltName(data.name) : data.name,
             clubId
         });
         return await this.beltRepo.save(belt);
@@ -25,7 +28,10 @@ export class BeltsService {
         const belt = await this.beltRepo.findOne({ where: { id, clubId } });
         if (!belt) throw new AppError('Belt not found', 404);
 
-        this.beltRepo.merge(belt, data);
+        const normalizedData = data.name
+            ? { ...data, name: formatBeltName(data.name) }
+            : data;
+        this.beltRepo.merge(belt, normalizedData);
         return await this.beltRepo.save(belt);
     }
 

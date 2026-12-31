@@ -10,6 +10,12 @@ import { BeltIcon } from '../../../../components/ui';
 import { BeltFormModal } from './BeltFormModal';
 import Swal from 'sweetalert2';
 
+const formatBeltName = (name: string): string =>
+    name
+        .trim()
+        .toLowerCase()
+        .replace(/(^|[\s/-])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase());
+
 export const TaekwondoBeltsTab: React.FC = () => {
     const navigate = useNavigate();
     const [belts, setBelts] = useState<Belt[]>([]);
@@ -38,12 +44,13 @@ export const TaekwondoBeltsTab: React.FC = () => {
             const sorted = beltsRes.data.sort((a, b) => a.order - b.order);
             setBelts(sorted);
 
-            // Count students per belt
+            // Count students per belt (case-insensitive)
             const counts: Record<string, number> = {};
             studentsRes.data.forEach(student => {
                 const level = student.beltLevel;
                 if (level) {
-                    counts[level] = (counts[level] || 0) + 1;
+                    const key = level.trim().toLowerCase();
+                    counts[key] = (counts[key] || 0) + 1;
                 }
             });
             setBeltCounts(counts);
@@ -157,8 +164,8 @@ export const TaekwondoBeltsTab: React.FC = () => {
                         <div key={`stat-${belt.id}`} className="flex-1 theme-card-luxury px-4 py-3 flex flex-col items-center text-center cursor-default shrink-0 min-w-[95px]">
                             <span className="pointer-events-none absolute top-0 left-0 h-[2px] w-12 bg-gradient-to-r from-[var(--theme-primary)] via-[var(--theme-gold)] to-transparent" aria-hidden="true" />
                             <BeltIcon color={belt.name} className="w-9 h-2.5 transform -rotate-12 mb-2" />
-                            <p className="text-[9px] font-bold text-gray-400 mb-0.5 uppercase tracking-wider truncate w-full max-w-[80px]" title={belt.name}>{belt.name}</p>
-                            <p className="text-xl font-black text-gray-900 leading-none mb-1">{beltCounts[belt.name] || 0}</p>
+                            <p className="text-[9px] font-bold text-gray-400 mb-0.5 tracking-wider truncate w-full max-w-[80px]" title={formatBeltName(belt.name)}>{formatBeltName(belt.name)}</p>
+                            <p className="text-xl font-black text-gray-900 leading-none mb-1">{beltCounts[belt.name.trim().toLowerCase()] || 0}</p>
                             <p className="text-[9px] font-semibold text-gray-400">Alumnos</p>
                         </div>
                     ))}
@@ -189,15 +196,15 @@ export const TaekwondoBeltsTab: React.FC = () => {
                             </button>
                         </div>
                         
-                        <div className="flex justify-between items-center relative py-4 px-2 overflow-x-auto hide-scrollbar">
+                        <div className="flex justify-between items-start relative py-4 px-2 overflow-x-auto hide-scrollbar">
                             {/* Línea conectora */}
-                            {belts.length > 0 && <div className="absolute left-10 right-10 top-1/2 h-0.5 bg-gray-200 -z-10 -translate-y-4"></div>}
+                            {belts.length > 0 && <div className="absolute left-10 right-10 top-9 h-0.5 bg-gray-200 -z-10"></div>}
                             
                             {belts.map((belt) => (
                                 <button 
                                     key={belt.id} 
                                     onClick={() => openEditModal(belt)}
-                                    className="flex flex-col items-center relative group min-w-[80px] cursor-pointer hover:bg-gray-50/50 rounded-xl p-2 transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--theme-primary)]/20"
+                                    className="flex flex-col items-center text-center relative group min-w-[80px] cursor-pointer hover:bg-gray-50/50 rounded-xl p-2 transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--theme-primary)]/20"
                                     title="Haz clic para editar"
                                 >
                                     {/* Icono de cinturón simulado con CSS */}
@@ -217,7 +224,7 @@ export const TaekwondoBeltsTab: React.FC = () => {
                                             <div className="w-full h-1 bg-black/10"></div>
                                         </div>
                                     </div>
-                                    <p className="text-xs font-bold text-gray-800">{belt.name}</p>
+                                    <p className="text-xs font-bold text-gray-800">{formatBeltName(belt.name)}</p>
                                     <p className="text-[10px] font-semibold text-gray-400">{belt.kup || '-'}</p>
                                 </button>
                             ))}
@@ -270,7 +277,7 @@ export const TaekwondoBeltsTab: React.FC = () => {
                                             <td className="py-3 px-2">
                                                 <div className="flex items-center gap-2.5">
                                                     <BeltIcon color={belt.name} className="w-6 h-2.5 shrink-0" />
-                                                    <span className="font-bold text-gray-900">{belt.name}</span>
+                                                    <span className="font-bold text-gray-900">{formatBeltName(belt.name)}</span>
                                                 </div>
                                             </td>
                                             <td className="py-3 px-2">

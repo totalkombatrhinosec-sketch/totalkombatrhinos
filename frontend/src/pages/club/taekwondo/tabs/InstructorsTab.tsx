@@ -92,12 +92,20 @@ export const InstructorsTab: React.FC = () => {
                         <div key={instructor.id} className="theme-card-luxury p-5 flex items-center gap-4 relative group">
                             <span className="pointer-events-none absolute top-0 left-0 h-[2.5px] w-20 bg-gradient-to-r from-[var(--theme-primary)] via-[var(--theme-gold)] to-transparent" aria-hidden="true" />
                             
-                            <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <button onClick={() => { setSelectedInstructor(instructor); setIsModalOpen(true); }} className="p-1.5 bg-gray-50 hover:bg-blue-50 text-gray-500 hover:text-blue-600 rounded-lg transition-colors">
-                                    <FiEdit2 size={12} />
+                            <div className="absolute top-3 right-3 flex gap-1.5">
+                                <button
+                                    onClick={() => { setSelectedInstructor(instructor); setIsModalOpen(true); }}
+                                    title="Editar instructor"
+                                    className="p-1.5 bg-gray-50 hover:bg-gray-100 text-gray-500 hover:text-gray-800 rounded-lg border border-gray-100 transition-colors"
+                                >
+                                    <FiEdit2 size={13} />
                                 </button>
-                                <button onClick={() => handleDelete(instructor.id)} className="p-1.5 bg-gray-50 hover:bg-red-50 text-gray-500 hover:text-red-600 rounded-lg transition-colors">
-                                    <FiTrash2 size={12} />
+                                <button
+                                    onClick={() => handleDelete(instructor.id)}
+                                    title="Eliminar instructor"
+                                    className="p-1.5 bg-gray-50 hover:bg-gray-100 text-gray-500 hover:text-gray-800 rounded-lg border border-gray-100 transition-colors"
+                                >
+                                    <FiTrash2 size={13} />
                                 </button>
                             </div>
 

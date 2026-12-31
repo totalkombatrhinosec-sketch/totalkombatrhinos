@@ -11,6 +11,12 @@ interface BeltFormModalProps {
     beltToEdit?: Belt | null;
 }
 
+const formatBeltName = (name: string): string =>
+    name
+        .trim()
+        .toLowerCase()
+        .replace(/(^|[\s/-])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase());
+
 export const BeltFormModal: React.FC<BeltFormModalProps> = ({ isOpen, onClose, onSubmit, onDelete, beltToEdit }) => {
     const [formData, setFormData] = useState({
         name: '',
@@ -27,7 +33,7 @@ export const BeltFormModal: React.FC<BeltFormModalProps> = ({ isOpen, onClose, o
     useEffect(() => {
         if (beltToEdit) {
             setFormData({
-                name: beltToEdit.name || '',
+                name: beltToEdit.name ? formatBeltName(beltToEdit.name) : '',
                 order: beltToEdit.order || 1,
                 color: beltToEdit.color || '#FFFFFF',
                 secondaryColor: beltToEdit.secondaryColor || '',
@@ -56,7 +62,10 @@ export const BeltFormModal: React.FC<BeltFormModalProps> = ({ isOpen, onClose, o
         e.preventDefault();
         setIsSubmitting(true);
         try {
-            const submissionData = { ...formData };
+            const submissionData = {
+                ...formData,
+                name: formatBeltName(formData.name),
+            };
             if (!hasSecondaryColor) {
                 submissionData.secondaryColor = '';
             }

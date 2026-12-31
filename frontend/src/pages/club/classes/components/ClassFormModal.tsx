@@ -94,17 +94,13 @@ export const ClassFormModal: React.FC<ClassFormModalProps> = ({ isOpen, onClose,
                     ? staffRes.value
                     : ((staffRes.value as any)?.data || []);
                 rawStaff.forEach((u: any) => {
-                    if (u.role === 'INSTRUCTOR' || u.role === 'CLUB_OWNER' || u.role === 'CLUB_ADMIN') {
+                    if (u.role === 'INSTRUCTOR') {
                         const fullName = `${u.firstName || ''} ${u.lastName || ''}`.trim();
                         if (fullName && !merged.has(fullName.toLowerCase())) {
-                            const roleLabel =
-                                u.role === 'CLUB_OWNER' ? 'Dueño del Club' :
-                                u.role === 'CLUB_ADMIN' ? 'Administrador' :
-                                'Instructor';
                             merged.set(fullName.toLowerCase(), {
                                 id: u.id,
                                 name: fullName,
-                                degree: roleLabel,
+                                degree: 'Instructor',
                                 photo: u.profileImage || '',
                                 status: 'Activo',
                             });
@@ -115,9 +111,9 @@ export const ClassFormModal: React.FC<ClassFormModalProps> = ({ isOpen, onClose,
 
             const list = Array.from(merged.values());
             setInstructors(list);
-            if (!scheduleToEdit && list.length > 0) {
-                setInstructorName(list[0].name);
-                setInstructorDegree(list[0].degree);
+            if (!scheduleToEdit) {
+                setInstructorName('');
+                setInstructorDegree('');
             }
         });
     }, [isOpen, scheduleToEdit]);
@@ -323,36 +319,30 @@ export const ClassFormModal: React.FC<ClassFormModalProps> = ({ isOpen, onClose,
                     {/* Logística */}
                     <section className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-4">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                            <div>
+                            <div className="min-w-0">
                                 <label className="block text-xs font-semibold text-gray-700 mb-1.5">Instructor</label>
                                 <PremiumSelect
                                     value={instructorName}
                                     onChange={handleInstructorChange}
                                     className="w-full px-3.5 py-2.5 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/15 outline-none"
                                 >
-                                    {instructors.length === 0 ? (
-                                        <option value="">Sin instructores creados</option>
-                                    ) : (
-                                        <>
-                                            <option value="">Seleccionar instructor...</option>
-                                            {instructors.map((inst) => (
-                                                <option key={inst.id || inst.name} value={inst.name}>
-                                                    {inst.name}{inst.degree ? ` (${inst.degree})` : ''}
-                                                </option>
-                                            ))}
-                                            {instructorName && !instructors.some((i) => i.name === instructorName) && (
-                                                <option value={instructorName}>{instructorName}</option>
-                                            )}
-                                        </>
+                                    <option value="">Seleccionar instructor...</option>
+                                    {instructors.map((inst) => (
+                                        <option key={inst.id || inst.name} value={inst.name}>
+                                            {inst.name}{inst.degree ? ` (${inst.degree})` : ''}
+                                        </option>
+                                    ))}
+                                    {instructorName && !instructors.some((i) => i.name === instructorName) && (
+                                        <option value={instructorName}>{instructorName}</option>
                                     )}
                                 </PremiumSelect>
                                 {instructors.length === 0 && (
                                     <p className="text-[11px] text-amber-700 mt-1">
-                                        Crea un instructor en Taekwondo o Configuración → Equipo.
+                                        Primero debes crear un instructor.
                                     </p>
                                 )}
                             </div>
-                            <div>
+                            <div className="min-w-0">
                                 <label className="block text-xs font-semibold text-gray-700 mb-1.5 flex items-center gap-1">
                                     <FiUsers className="text-[var(--theme-primary)]" /> Cupos máximos
                                 </label>

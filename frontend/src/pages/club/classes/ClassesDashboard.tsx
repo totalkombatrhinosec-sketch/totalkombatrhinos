@@ -146,7 +146,7 @@ const ClassesDashboard: React.FC = () => {
                 <ClassSubNav activeTab={activeTab} setActiveTab={setActiveTab} />
 
                 {/* Content Area */}
-                <div className="flex-1 pb-10">
+                <div className={`flex-1 ${activeTab === 'calendario' ? 'pb-2' : 'pb-10'}`}>
                     {activeTab === 'todas' && (
                         <>
                             {isLoading ? (

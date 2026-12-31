@@ -29,22 +29,40 @@ export const ClassesCalendarView: React.FC<Props> = ({ classes }) => {
     const [viewMode, setViewMode] = useState<'mes' | 'semana' | 'dia'>('semana');
     const [currentDate, setCurrentDate] = useState<Date>(new Date());
 
-    const hours = ['16:00', '17:00', '18:00', '19:00', '20:00', '21:00'];
-
-    const getLevelColors = (level: string) => {
-        switch (level) {
-            case 'Principiantes': return 'bg-white border border-gray-200/90 border-l-[var(--theme-obsidian)] text-gray-900';
-            case 'Intermedios': return 'bg-white border border-amber-200/90 border-l-[var(--theme-gold)] text-gray-900';
-            case 'Avanzados': return 'bg-white border border-red-200/90 border-l-[var(--theme-primary)] text-gray-900';
-            case 'Competición': return 'bg-gradient-to-br from-[#0e0b0d] to-[#2b090f] border border-[var(--theme-gold)]/30 border-l-[var(--theme-gold)] text-white';
-            default: return 'bg-white border border-gray-200/90 border-l-gray-400 text-gray-900';
-        }
-    };
-
     const parseTime = (t: string) => {
         const [h, m] = t.split(':').map(Number);
         return h + (m || 0) / 60;
     };
+
+    const getLevelColors = (level: string) => {
+        const l = (level || '').toLowerCase();
+        if (l.includes('novato') || l.includes('princip')) return 'bg-white border border-gray-200/90 border-l-[var(--theme-obsidian)] text-gray-900';
+        if (l.includes('interm')) return 'bg-white border border-amber-200/90 border-l-[var(--theme-gold)] text-gray-900';
+        if (l.includes('avanz')) return 'bg-white border border-red-200/90 border-l-[var(--theme-primary)] text-gray-900';
+        if (l.includes('compet')) return 'bg-gradient-to-br from-[#0e0b0d] to-[#2b090f] border border-[var(--theme-gold)]/30 border-l-[var(--theme-gold)] text-white';
+        return 'bg-white border border-gray-200/90 border-l-gray-400 text-gray-900';
+    };
+
+    // Dynamic hour range so late/early schedules always show up on the grid
+    const { minHour, hours } = useMemo(() => {
+        let minH = 16;
+        let maxH = 22;
+        classes.forEach((cls) => {
+            const st = cls.scheduleTemplate?.startTime;
+            const et = cls.scheduleTemplate?.endTime;
+            if (st) minH = Math.min(minH, Math.floor(parseTime(st.slice(0, 5))));
+            if (et) maxH = Math.max(maxH, Math.ceil(parseTime(et.slice(0, 5))));
+        });
+        minH = Math.max(0, minH);
+        maxH = Math.min(23, Math.max(minH + 1, maxH));
+        const arr: string[] = [];
+        for (let h = minH; h <= maxH; h++) {
+            arr.push(`${String(h).padStart(2, '0')}:00`);
+        }
+        return { minHour: minH, hours: arr };
+    }, [classes]);
+
+    const HOUR_HEIGHT = 50;
 
     const handlePrev = () => {
         if (viewMode === 'dia') setCurrentDate((d) => subDays(d, 1));
@@ -105,10 +123,10 @@ export const ClassesCalendarView: React.FC<Props> = ({ classes }) => {
     }, [classes]);
 
     return (
-        <div className="theme-card-luxury overflow-hidden flex flex-col h-[700px] relative">
+        <div className="theme-card-luxury overflow-hidden flex flex-col relative">
             <span className="pointer-events-none absolute top-0 left-0 h-[2.5px] w-32 bg-gradient-to-r from-[var(--theme-primary)] via-[var(--theme-gold)] to-transparent z-30" aria-hidden="true" />
             {/* Header del Calendario */}
-            <div className="p-5 border-b border-gray-100 flex flex-wrap justify-between items-center gap-4 bg-gray-50/40">
+            <div className="px-5 py-2.5 border-b border-gray-100 flex flex-wrap justify-between items-center gap-3 bg-gray-50/40 shrink-0">
                 <div className="flex items-center gap-4">
                     <h2 className="text-xl font-extrabold text-gray-900 flex items-center gap-2">
                         <span className="w-1 h-5 rounded-full bg-[var(--theme-primary)]" />
@@ -212,9 +230,9 @@ export const ClassesCalendarView: React.FC<Props> = ({ classes }) => {
                 <div className="flex-1 overflow-auto bg-gray-50/30 flex">
                     {/* Columna de Horas */}
                     <div className="w-16 border-r border-gray-100 bg-white sticky left-0 z-20">
-                        <div className="h-12 border-b border-gray-100"></div>
+                        <div className="h-10 border-b border-gray-100"></div>
                         {hours.map((hour) => (
-                            <div key={hour} className="h-24 border-b border-gray-100 flex items-start justify-center pt-2">
+                            <div key={hour} className="border-b border-gray-100 flex items-start justify-center pt-1" style={{ height: `${HOUR_HEIGHT}px` }}>
                                 <span className="text-[10px] font-bold text-gray-400">{hour}</span>
                             </div>
                         ))}
@@ -232,11 +250,11 @@ export const ClassesCalendarView: React.FC<Props> = ({ classes }) => {
                             return (
                                 <div key={dateObj.toISOString()} className="flex-1 border-r border-gray-100 relative min-w-[120px]">
                                     {/* Cabecera del día */}
-                                    <div className={`h-12 border-b sticky top-0 z-10 flex flex-col items-center justify-center ${isToday ? 'bg-gradient-to-b from-red-50 to-amber-50/40 border-b-2 border-b-[var(--theme-primary)]' : 'bg-white border-gray-100'}`}>
-                                        <span className={`text-[10px] uppercase font-bold ${isToday ? 'text-[var(--theme-primary)]' : 'text-gray-400'}`}>
+                                    <div className={`h-10 border-b sticky top-0 z-10 flex flex-col items-center justify-center ${isToday ? 'bg-gradient-to-b from-red-50 to-amber-50/40 border-b-2 border-b-[var(--theme-primary)]' : 'bg-white border-gray-100'}`}>
+                                        <span className={`text-[9px] uppercase font-bold leading-none ${isToday ? 'text-[var(--theme-primary)]' : 'text-gray-400'}`}>
                                             {dayShort}
                                         </span>
-                                        <span className={`text-lg font-black leading-none ${isToday ? 'text-[var(--theme-primary)]' : 'text-gray-700'}`}>
+                                        <span className={`text-sm font-black leading-tight ${isToday ? 'text-[var(--theme-primary)]' : 'text-gray-700'}`}>
                                             {dayNum}
                                         </span>
                                     </div>
@@ -244,16 +262,14 @@ export const ClassesCalendarView: React.FC<Props> = ({ classes }) => {
                                     {/* Celdas de horas para este día */}
                                     <div className="relative">
                                         {hours.map((hour) => (
-                                            <div key={hour} className="h-24 border-b border-gray-100/50"></div>
+                                            <div key={hour} className="border-b border-gray-100/50" style={{ height: `${HOUR_HEIGHT}px` }}></div>
                                         ))}
 
                                         {/* Eventos superpuestos */}
                                         {dayEvents.map((evt) => {
                                             const startVal = parseTime(evt.time);
-                                            if (startVal < 16 || startVal > 22) return null;
-
-                                            const topOffset = (startVal - 16) * 96;
-                                            const height = evt.duration * 96;
+                                            const topOffset = (startVal - minHour) * HOUR_HEIGHT;
+                                            const height = Math.max(36, evt.duration * HOUR_HEIGHT);
 
                                             return (
                                                 <div

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { FiX, FiClock, FiUsers, FiMapPin, FiAward } from 'react-icons/fi';
 import { classesService, type ClassGroup } from '../../../../services/classes.service';
 import { taekwondoService, Instructor } from '../../../../services/taekwondo.service';
+import { settingsService } from '../../../../services/settings.service';
 import Swal from 'sweetalert2';
 import { PremiumSelect } from '../../../../components/ui/PremiumSelect';
 
@@ -68,15 +69,57 @@ export const ClassFormModal: React.FC<ClassFormModalProps> = ({ isOpen, onClose,
             setLocation('Dojo Central');
         }
 
-        taekwondoService.getInstructors()
-            .then(res => {
-                setInstructors(res.data || []);
-                if (!scheduleToEdit && res.data?.length > 0) {
-                    setInstructorName(res.data[0].name);
-                    setInstructorDegree(res.data[0].degree);
-                }
-            })
-            .catch(() => {});
+        Promise.allSettled([
+            taekwondoService.getInstructors(),
+            settingsService.getStaff(),
+        ]).then(([tkdRes, staffRes]) => {
+            const merged = new Map<string, Instructor>();
+
+            if (tkdRes.status === 'fulfilled') {
+                (tkdRes.value?.data || []).forEach((inst: any) => {
+                    if (inst?.name && (!inst.status || inst.status.toLowerCase() !== 'inactivo')) {
+                        merged.set(inst.name.trim().toLowerCase(), {
+                            id: inst.id,
+                            name: inst.name.trim(),
+                            degree: inst.degree || '',
+                            photo: inst.photo || '',
+                            status: inst.status || 'Activo',
+                        });
+                    }
+                });
+            }
+
+            if (staffRes.status === 'fulfilled') {
+                const rawStaff = Array.isArray(staffRes.value)
+                    ? staffRes.value
+                    : ((staffRes.value as any)?.data || []);
+                rawStaff.forEach((u: any) => {
+                    if (u.role === 'INSTRUCTOR' || u.role === 'CLUB_OWNER' || u.role === 'CLUB_ADMIN') {
+                        const fullName = `${u.firstName || ''} ${u.lastName || ''}`.trim();
+                        if (fullName && !merged.has(fullName.toLowerCase())) {
+                            const roleLabel =
+                                u.role === 'CLUB_OWNER' ? 'Dueño del Club' :
+                                u.role === 'CLUB_ADMIN' ? 'Administrador' :
+                                'Instructor';
+                            merged.set(fullName.toLowerCase(), {
+                                id: u.id,
+                                name: fullName,
+                                degree: roleLabel,
+                                photo: u.profileImage || '',
+                                status: 'Activo',
+                            });
+                        }
+                    }
+                });
+            }
+
+            const list = Array.from(merged.values());
+            setInstructors(list);
+            if (!scheduleToEdit && list.length > 0) {
+                setInstructorName(list[0].name);
+                setInstructorDegree(list[0].degree);
+            }
+        });
     }, [isOpen, scheduleToEdit]);
 
     if (!isOpen) return null;
@@ -282,26 +325,31 @@ export const ClassFormModal: React.FC<ClassFormModalProps> = ({ isOpen, onClose,
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             <div>
                                 <label className="block text-xs font-semibold text-gray-700 mb-1.5">Instructor</label>
-                                {instructors.length > 0 ? (
-                                    <PremiumSelect
-                                        value={instructorName}
-                                        onChange={handleInstructorChange}
-                                        className="w-full px-3.5 py-2.5 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/15 outline-none"
-                                    >
-                                        {instructors.map((inst) => (
-                                            <option key={inst.name} value={inst.name}>
-                                                {inst.name}{inst.degree ? ` (${inst.degree})` : ''}
-                                            </option>
-                                        ))}
-                                    </PremiumSelect>
-                                ) : (
-                                    <input
-                                        type="text"
-                                        value={instructorName}
-                                        onChange={(e) => setInstructorName(e.target.value)}
-                                        placeholder="Nombre del instructor"
-                                        className={INPUT_CLASS}
-                                    />
+                                <PremiumSelect
+                                    value={instructorName}
+                                    onChange={handleInstructorChange}
+                                    className="w-full px-3.5 py-2.5 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/15 outline-none"
+                                >
+                                    {instructors.length === 0 ? (
+                                        <option value="">Sin instructores creados</option>
+                                    ) : (
+                                        <>
+                                            <option value="">Seleccionar instructor...</option>
+                                            {instructors.map((inst) => (
+                                                <option key={inst.id || inst.name} value={inst.name}>
+                                                    {inst.name}{inst.degree ? ` (${inst.degree})` : ''}
+                                                </option>
+                                            ))}
+                                            {instructorName && !instructors.some((i) => i.name === instructorName) && (
+                                                <option value={instructorName}>{instructorName}</option>
+                                            )}
+                                        </>
+                                    )}
+                                </PremiumSelect>
+                                {instructors.length === 0 && (
+                                    <p className="text-[11px] text-amber-700 mt-1">
+                                        Crea un instructor en Taekwondo o Configuración → Equipo.
+                                    </p>
                                 )}
                             </div>
                             <div>
